@@ -63,6 +63,12 @@ It is used to define custom types and their members for PowerShell objects.
 					[PSADTNXT.Extensions.NxtPsadtExtensions]::GetApplicationStore($this)
 				</GetScriptBlock>
 			</ScriptProperty>
+			<ScriptProperty>
+				<Name>RegistryValues</Name>
+				<GetScriptBlock>
+					[PSADTNXT.Extensions.NxtPsadtExtensions]::GetRegistryValues($this)
+				</GetScriptBlock>
+			</ScriptProperty>
 			<ScriptMethod>
 				<Name>Hide</Name>
 				<Script>
