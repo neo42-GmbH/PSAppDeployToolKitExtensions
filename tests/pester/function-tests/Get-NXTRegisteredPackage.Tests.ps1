@@ -173,6 +173,23 @@ Describe 'Get-NXTRegisteredPackage' {
 		}
 	}
 
+	Context 'When filtering by script block' {
+		It 'Should return packages matching the filter' {
+			$result = @(Get-NXTRegisteredPackage -Filter { $_.RegistryName -eq $registryKeyName -and $_.Name -eq 'Pester Installed Package' })
+			$result | Should -HaveCount 1
+			$result[0].GUID | Should -Be $installedGuid
+		}
+
+		It 'Should not return packages not matching the filter' {
+			Get-NXTRegisteredPackage -RegistryKeyName $registryKeyName -Filter { $_.Version -gt [System.Version]'1.2.3' } | Should -BeNullOrEmpty
+		}
+
+		It 'Should combine the filter with the other filter parameters' {
+			(Get-NXTRegisteredPackage -PackageId $registeredGuid -RegistryKeyName $registryKeyName -Filter { -not $_.IsInstalled }).GUID | Should -Be $registeredGuid
+			Get-NXTRegisteredPackage -PackageId $registeredGuid -RegistryKeyName $registryKeyName -Filter { $_.IsInstalled } | Should -BeNullOrEmpty
+		}
+	}
+
 	Context 'When reading the package properties' {
 		BeforeAll {
 			$package = Get-NXTRegisteredPackage -PackageId $installedGuid -RegistryKeyName $registryKeyName
@@ -269,6 +286,10 @@ Describe 'Get-NXTRegisteredPackage' {
 
 		It 'Should throw an exception with null exclusions' {
 			{ Get-NXTRegisteredPackage -Exclude $null } | Should -Throw
+		}
+
+		It 'Should throw an exception with null filter' {
+			{ Get-NXTRegisteredPackage -Filter $null } | Should -Throw
 		}
 
 		It 'Should throw an exception with null application' {
