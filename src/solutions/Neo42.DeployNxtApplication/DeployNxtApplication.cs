@@ -7,6 +7,8 @@ using System.Linq;
 using System.Windows.Forms;
 using Microsoft.PowerShell;
 using System.Management.Automation.Language;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Neo42.DeployNxtApplication
@@ -16,10 +18,6 @@ namespace Neo42.DeployNxtApplication
 		private static readonly string _deployScript = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Deploy-Application.ps1");
 
 		private static readonly string _deployDirectory = Path.GetDirectoryName(Application.ExecutablePath);
-
-		private static readonly string _powerShellPath = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess
-			? $"{Environment.GetFolderPath(Environment.SpecialFolder.Windows)}\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe"
-			: $"{Environment.GetFolderPath(Environment.SpecialFolder.System)}\\WindowsPowerShell\\v1.0\\powershell.exe";
 
 		private static readonly char[] _stringMarker = ['\'', '"'];
 
@@ -44,10 +42,7 @@ namespace Neo42.DeployNxtApplication
 					throw new FileNotFoundException($"The deployment script '{_deployScript}' does not exist.");
 				}
 
-				if (!File.Exists(_powerShellPath))
-				{
-					throw new FileNotFoundException($"The PowerShell executable '{_powerShellPath}' does not exist.");
-				}
+				var powerShellPath = FindPowerShellPath();
 
 				LoadSettings();
 
@@ -59,6 +54,7 @@ namespace Neo42.DeployNxtApplication
 
 				Environment.Exit(
 					ExecutePowerShell(
+						powerShellPath,
 						_deployScript,
 						_deployScriptArguments,
 						_executionPolicy,
@@ -103,6 +99,63 @@ namespace Neo42.DeployNxtApplication
 			}
 		}
 
+		[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+		private static extern uint SearchPathW(string? lpPath, string lpFileName, string? lpExtension, uint nBufferLength, StringBuilder? lpBuffer, IntPtr lpFilePart);
+
+		/// <summary>
+		/// Determines the PowerShell executable used to run the deployment script.
+		/// Windows PowerShell is preferred. If it is not available, PowerShell 7 (pwsh.exe) is located via the Win32 SearchPath function.
+		/// Only locations that are valid in system context are considered: the system directory and the machine PATH.
+		/// The application directory, the current directory and the user PATH are never searched.
+		/// </summary>
+		/// <exception cref="FileNotFoundException">Neither Windows PowerShell nor PowerShell 7 could be found.</exception>
+		private static string FindPowerShellPath()
+		{
+			// From a 32-bit process on a 64-bit OS, System32 is redirected to SysWOW64, so use Sysnative to reach the 64-bit Windows PowerShell.
+			var windowsPowerShellPath = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess
+				? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Sysnative\WindowsPowerShell\v1.0\powershell.exe")
+				: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
+			if (File.Exists(windowsPowerShellPath))
+			{
+				return windowsPowerShellPath;
+			}
+
+			return FindInMachinePath("pwsh.exe")
+				?? throw new FileNotFoundException("Neither Windows PowerShell nor PowerShell Core could be found.");
+		}
+
+		/// <summary>
+		/// Searches the machine PATH for a file using the Win32 SearchPath function.
+		/// The process PATH is not used, as it may contain user-writable entries (user PATH, WindowsApps aliases).
+		/// Passing an explicit search path also prevents SearchPath from probing the application and current directory.
+		/// </summary>
+		/// <param name="fileName">The name of the file to search for.</param>
+		/// <returns>The full path of the first match, or <see langword="null"/> if the file was not found.</returns>
+		private static string? FindInMachinePath(string fileName)
+		{
+			var machinePath = string.Join(
+				";",
+				(Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine) ?? string.Empty)
+					.Split([';'], StringSplitOptions.RemoveEmptyEntries)
+					.Select(static p => p.Trim().Trim('"'))
+					.Where(static p => p.Length > 0 && Path.IsPathRooted(p))
+			);
+			if (machinePath.Length == 0)
+			{
+				return null;
+			}
+
+			var requiredLength = SearchPathW(machinePath, fileName, null, 0, null, IntPtr.Zero);
+			if (requiredLength == 0)
+			{
+				return null;
+			}
+
+			var buffer = new StringBuilder((int)requiredLength);
+			var length = SearchPathW(machinePath, fileName, null, (uint)buffer.Capacity, buffer, IntPtr.Zero);
+			return length > 0 && length < buffer.Capacity ? buffer.ToString() : null;
+		}
+
 		private static string GetPowerShellArgumentString(string file, IEnumerable<string> args, ExecutionPolicy execPolicy)
 		{
 			return $"-NoP -NoL -NonI -EP {execPolicy} -C \"&{{&'{file.Replace("'", "''")}' "
@@ -121,14 +174,14 @@ namespace Neo42.DeployNxtApplication
 				: $"'{arg.Replace("'", "''").Replace("\"", "\\\"")}'";
 		}
 
-		private static int ExecutePowerShell(string file, IEnumerable<string> args, ExecutionPolicy execPolicy, string workingDir, bool asAdmin, bool detached)
+		private static int ExecutePowerShell(string powerShellPath, string file, IEnumerable<string> args, ExecutionPolicy execPolicy, string workingDir, bool asAdmin, bool detached)
 		{
 			Environment.SetEnvironmentVariable("PSModulePath", null, EnvironmentVariableTarget.Process); // Clear the PSModulePath to avoid module loading issues.
 
 			using var process = Process.Start(
 				new ProcessStartInfo
 				{
-					FileName = _powerShellPath,
+					FileName = powerShellPath,
 					Arguments = GetPowerShellArgumentString(file, args, execPolicy),
 					WorkingDirectory = workingDir,
 					WindowStyle = ProcessWindowStyle.Hidden,
@@ -142,7 +195,7 @@ namespace Neo42.DeployNxtApplication
 				if (!process.WaitForExit(7200000)) // Wait for up to 120 minutes
 				{
 					process.Kill();
-					throw new TimeoutException($"The PowerShell process '{_powerShellPath}' did not exit within the expected time limit.");
+					throw new TimeoutException($"The PowerShell process '{powerShellPath}' did not exit within the expected time limit.");
 				}
 				return process.ExitCode;
 			}
