@@ -314,10 +314,6 @@
 							Write-ADTLogEntry -Message 'Unhiding managed applications, if there are any.' -DebugMessage
 							Invoke-NXTArpKeyOperation -ADTSession $ADTSession -Purge
 
-							# Purge previous user part registrations, so the uninstall user part is rerun for all users and the install user part is not run anymore
-							Write-ADTLogEntry -Message 'Purging previous user part registrations.'
-							Clear-NXTUserPart -ADTSession $ADTSession
-
 							Write-ADTLogEntry -Message 'Starting uninstallation.'
 							. $processResult -Result (Invoke-NXTSessionUninstallation -ADTSession $ADTSession) -FailHook ([PSADTNXT.Deployment.DeploymentHookPoint]::CustomUninstallEndOnError)
 
@@ -330,6 +326,10 @@
 						$ADTSession.InstallPhase = "$($ADTSession.NXT.DeploymentType):Completion"
 						Write-ADTLogEntry -Message 'Starting post uninstallation logic.'
 						. $callHook ([PSADTNXT.Deployment.DeploymentHookPoint]::CustomUninstallEnd)
+
+						# Purge previous user part registrations, so the uninstall user part is rerun for all users and the install user part is not run anymore
+						Write-ADTLogEntry -Message 'Purging previous user part registrations.'
+						Clear-NXTUserPart -ADTSession $ADTSession
 
 						if ($ADTSession.NXT.Detection.Enabled) {
 							Write-ADTLogEntry -Message 'Verifying the uninstallation result based on detection logic.'
