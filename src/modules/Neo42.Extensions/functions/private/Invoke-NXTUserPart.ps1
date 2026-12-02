@@ -33,6 +33,10 @@
 			Write-ADTLogEntry -Severity Warning -Message 'User part execution is skipped as the package has not been registered.'
 			return
 		}
+		elseif ($ADTSession.NXT.DeploymentType.IsUninstall -and -not $ADTSession.NXT.Package.GetRegisteredPackage()) {
+			Write-ADTLogEntry -Severity Warning -Message "User part execution is skipped as the package [$($ADTSession.NXT.Package.GUID)] is not registered on this system."
+			return
+		}
 
 		# Check if the terminal server limitation is active
 		if ((Get-ADTOperatingSystemInfo).IsTerminalServer -and
