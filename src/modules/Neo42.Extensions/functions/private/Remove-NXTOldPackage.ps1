@@ -17,7 +17,7 @@
 		try {
 			# A collection of easy access variables for the current scope.
 			[System.Collections.Generic.List[Microsoft.Win32.RegistryKey]]$rootKeys = [System.Collections.Generic.List[Microsoft.Win32.RegistryKey]]::new()
-			$rootKeys.Add(([Microsoft.Win32.RegistryKey]$localMachineKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)))
+			$rootKeys.Add([Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64))
 			if ([System.Environment]::Is64BitOperatingSystem) {
 				$rootKeys.Add([Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry32))
 			}
@@ -74,19 +74,7 @@
 			}
 
 			# We need to purge old active setup keys.
-			[System.String]$activeSetupSubKey = 'SOFTWARE\Microsoft\Active Setup\Installed Components'
-
-			[System.String]$installKeyName = $ADTSession.NXT.Package.GUID
-			if ($localMachineKey.OpenSubKey([System.IO.Path]::Combine($activeSetupSubKey, $installKeyName))) {
-				Write-ADTLogEntry -Message "Found previous active setup key [$installKeyName] for install user part. Purging previous key."
-				Set-ADTActiveSetup -PurgeActiveSetupKey -Key $installKeyName
-			}
-
-			[System.String]$uninstallKeyName = $installKeyName + '.uninstall'
-			if ($localMachineKey.OpenSubKey([System.IO.Path]::Combine($activeSetupSubKey, $uninstallKeyName))) {
-				Write-ADTLogEntry -Message "Found previous active setup key [$uninstallKeyName] for uninstall user part. Purging previous key."
-				Set-ADTActiveSetup -PurgeActiveSetupKey -Key $uninstallKeyName
-			}
+			Clear-NXTUserPart -ADTSession $ADTSession
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
