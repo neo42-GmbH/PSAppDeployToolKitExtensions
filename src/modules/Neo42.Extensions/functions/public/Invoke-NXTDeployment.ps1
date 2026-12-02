@@ -314,6 +314,10 @@
 							Write-ADTLogEntry -Message 'Unhiding managed applications, if there are any.' -DebugMessage
 							Invoke-NXTArpKeyOperation -ADTSession $ADTSession -Purge
 
+							# Purge previous user part registrations, so the uninstall user part is rerun for all users and the install user part is not run anymore
+							Write-ADTLogEntry -Message 'Purging previous user part registrations.'
+							Clear-NXTUserPart -ADTSession $ADTSession
+
 							Write-ADTLogEntry -Message 'Starting uninstallation.'
 							. $processResult -Result (Invoke-NXTSessionUninstallation -ADTSession $ADTSession) -FailHook ([PSADTNXT.Deployment.DeploymentHookPoint]::CustomUninstallEndOnError)
 
