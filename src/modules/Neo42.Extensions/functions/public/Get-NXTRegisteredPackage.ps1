@@ -15,6 +15,8 @@
 	Excludes the specified package IDs from the results.
 	.PARAMETER RegistryKeyName
 	Filters the results based on the specified registry packages key.
+	.PARAMETER Filter
+	An optional script block used to filter the retrieved packages. The script block should return $true for the desired package(s).
 	.PARAMETER Application
 	Gets the package related to the specified InstalledApplication object.
 	.PARAMETER ADTSession
@@ -28,6 +30,10 @@
 
 	This example retrieves information about a specific package that is registered under the "neoPackages" registry key.
 	This does not rely on the uninstall key back reference being present, so it can be used to get information about packages that are registered but not installed.
+	.EXAMPLE
+	Get-NXTRegisteredPackage -Filter { $_.Developer -eq 'neo42' -and $_.Version -ge [System.Version]'2.0' }
+
+	This example retrieves all installed packages of the developer "neo42" with a version of 2.0 or higher.
 	#>
 	[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'The parameter is used in the function body.')]
 	[OutputType([PSADTNXT.Package.NxtRegisteredPackage[]])]
@@ -50,6 +56,10 @@
 		[ValidateNotNullOrEmpty()]
 		[System.String]
 		$RegistryKeyName,
+		[Parameter(ParameterSetName = 'Filter')]
+		[ValidateNotNull()]
+		[System.Management.Automation.ScriptBlock]
+		$Filter,
 
 		[Parameter(ParameterSetName = 'Application', Mandatory, ValueFromPipeline)]
 		[ValidateNotNull()]
@@ -90,7 +100,8 @@
 							if ((-not $params.ContainsKey('RegistryKeyName') -or $_.RegistryName -eq $RegistryKeyName) -and
 								(-not $params.ContainsKey('PackageId') -or $_.GUID -eq $PackageId.ToString('B')) -and
 								(-not $params.ContainsKey('Installed') -or $_.IsInstalled -eq $Installed) -and
-								(-not $params.ContainsKey('Exclude') -or $_.GUID -notin $excludes)
+								(-not $params.ContainsKey('Exclude') -or $_.GUID -notin $excludes) -and
+								(-not $params.ContainsKey('Filter') -or (Where-Object -InputObject $_ -FilterScript $Filter))
 							) { return $_ }
 						}
 					}

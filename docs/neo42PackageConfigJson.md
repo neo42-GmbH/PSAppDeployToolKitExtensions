@@ -149,7 +149,7 @@ Only the following values are expanded (each list entry of a collection is expan
 | `UninstallOld` | `Package.UninstallOld` | ✅ |
 | `Reboot` | `Installation/Uninstallation.Reboot` | ✅ |
 | `UserPartOnInstallation` / `UserPartOnUninstallation` | `Installation/Uninstallation.UserPart` | ✅ |
-| `UserPartRevision` | – (calculated from `AppVersion`) | ❌ |
+| `UserPartRevision` | `Deployment.UserPartRevision` | ✅ |
 | `HidePackageUninstallButton` / `HidePackageUninstallEntry` | `Package.ApplicationEntry` | 🔁 📦 |
 | `DisplayVersion` | `Detection.Version` / `SoftMigration.Version` | 🔁 |
 | `InstallerVersion` | – | 📦 `Legacy_InstallerVersion` |
@@ -208,9 +208,7 @@ Parent: `/`
 | `UserPartOnUninstallation` | bool | | | Uninstall the user part during the main uninstallation. Should normally stay `false`. Can also be called explicitly with `-UninstallUserPart` / `-TriggerUninstallUserPart`. |
 | `DisplayVersion` | string | | | Expected `DisplayVersion` of the installed application as set by a regular test installation. Used for [detection](#application-detection) and [soft migration](#soft-migration). |
 | `InstallLocation` | string | | 🔤 | Installation path of the application. Must be a rooted path or empty. Not used by default logic, but available for setup parameters or custom functions. |
-
-> [!NOTE]
-> The user part revision (`UserPartRevision`) is now calculated from `AppVersion` and must no longer be set. See [Removed values](#removed-values).
+| `UserPartRevision` | string | | | Active Setup revision of the user part in format `YYYY,MM,DD,HH`. Increase it whenever the user part changes. If empty, the revision is calculated from `AppVersion` (e.g. `1.2.3` → `1,2,3,0`). |
 
 ### Install / uninstall / reinstall
 
@@ -502,7 +500,6 @@ The following values are still accepted for compatibility, but are not used by a
 | `App` | Replaced by meta variables. The package cache path is hardcoded. |
 | `ProductGUID` | Logic dropped. Available as `Legacy_ProductGUID`. |
 | `RemovePackagesWithSameProductGUID` | Logic dropped. Available as `Legacy_RemovePackagesWithSameProductGUID`. |
-| `UserPartRevision` | Calculated from `AppVersion`. |
 | `InstallerVersion` | Was never tied to logic. Use [package specific variables](#package-specific-variables) instead. Available as `Legacy_InstallerVersion`. |
 | `MSIDowngradeable` | Not translated. |
 | `IsWQL` (in `AppKillProcesses`) | WQL is not supported (see [Processes to close](#processes-to-close)). |
