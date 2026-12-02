@@ -29,12 +29,8 @@
 			Write-ADTLogEntry -Message "User part is not configured for [$($ADTSession.DeploymentType)]. Skipping user part execution." -DebugMessage
 			return
 		}
-		elseif (-not $ADTSession.NXT.Package.Register) {
+		elseif (-not $ADTSession.NXT.Package.Register -or -not $ADTSession.NXT.Package.GetRegisteredPackage()) {
 			Write-ADTLogEntry -Severity Warning -Message 'User part execution is skipped as the package has not been registered.'
-			return
-		}
-		elseif ($ADTSession.NXT.DeploymentType.IsUninstall -and -not $ADTSession.NXT.Package.GetRegisteredPackage()) {
-			Write-ADTLogEntry -Severity Warning -Message "User part execution is skipped as the package [$($ADTSession.NXT.Package.GUID)] is not registered on this system."
 			return
 		}
 
