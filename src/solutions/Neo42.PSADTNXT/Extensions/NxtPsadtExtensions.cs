@@ -19,7 +19,7 @@ namespace PSADTNXT.Extensions
 
 		private const string PROVISIONED_PACKAGE_SUBKEY = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications";
 
-		private static readonly ReadOnlyDictionary<string, object?> _emptyRegistryValues = new(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase));
+		private static readonly ReadOnlyDictionary<string, object?> _emptyRawValues = new(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase));
 
 		/// <summary>
 		/// Converts a <see cref="RegistryKey"/> to an <see cref="InstalledApplication"/> object.
@@ -159,7 +159,7 @@ namespace PSADTNXT.Extensions
 
 		public static bool IsBurnInstaller(this InstalledApplication application)
 		{
-			return application.TryGetRegistryValue<string>("BundleProviderKey", out var providerKey) && providerKey.Equals(application.PSChildName, StringComparison.OrdinalIgnoreCase);
+			return application.TryGetRawValue<string>("BundleProviderKey", out var providerKey) && providerKey.Equals(application.PSChildName, StringComparison.OrdinalIgnoreCase);
 		}
 
 		/// <summary>
@@ -168,10 +168,10 @@ namespace PSADTNXT.Extensions
 		/// </summary>
 		/// <param name="application">The application to read the values for.</param>
 		/// <returns>A read-only, case-insensitive dictionary of value names and data. Empty for non-ARP entries or if the key does not exist.</returns>
-		public static ReadOnlyDictionary<string, object?> GetRegistryValues(this InstalledApplication application)
+		public static ReadOnlyDictionary<string, object?> GetRawValues(this InstalledApplication application)
 		{
-			using var key = OpenUninstallKey(application);
-			return key?.GetValues() ?? _emptyRegistryValues;
+			using var key = OpenKey(application);
+			return key?.GetValues() ?? _emptyRawValues;
 		}
 
 		/// <summary>
@@ -181,9 +181,9 @@ namespace PSADTNXT.Extensions
 		/// <param name="name">The name of the registry value. Case-insensitive.</param>
 		/// <param name="defaultValue">The value returned if the registry value does not exist.</param>
 		/// <returns>The registry value data or <paramref name="defaultValue"/>.</returns>
-		public static object? GetRegistryValue(this InstalledApplication application, string name, object? defaultValue = null)
+		public static object? GetRawValue(this InstalledApplication application, string name, object? defaultValue = null)
 		{
-			using var key = OpenUninstallKey(application);
+			using var key = OpenKey(application);
 			return key is null ? defaultValue : key.GetValue(name, defaultValue);
 		}
 
@@ -195,9 +195,9 @@ namespace PSADTNXT.Extensions
 		/// <param name="name">The name of the registry value. Case-insensitive.</param>
 		/// <param name="value">The registry value data if found and of type <typeparamref name="T"/>.</param>
 		/// <returns><see langword="true"/> if the value exists and is of type <typeparamref name="T"/>, otherwise <see langword="false"/>.</returns>
-		public static bool TryGetRegistryValue<T>(this InstalledApplication application, string name, out T value)
+		public static bool TryGetRawValue<T>(this InstalledApplication application, string name, out T value)
 		{
-			if (application.GetRegistryValue(name) is T typedValue)
+			if (application.GetRawValue(name) is T typedValue)
 			{
 				value = typedValue;
 				return true;
@@ -231,7 +231,7 @@ namespace PSADTNXT.Extensions
 		/// Opens the uninstall registry key the application was read from as read-only.
 		/// </summary>
 		/// <returns>The opened key, or <see langword="null"/> for non-ARP entries or if the key does not exist. The caller must dispose it.</returns>
-		private static RegistryKey? OpenUninstallKey(InstalledApplication application)
+		private static RegistryKey? OpenKey(this InstalledApplication application)
 		{
 			if (application is null)
 			{

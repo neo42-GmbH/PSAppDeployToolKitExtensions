@@ -64,9 +64,9 @@ It is used to define custom types and their members for PowerShell objects.
 				</GetScriptBlock>
 			</ScriptProperty>
 			<ScriptProperty>
-				<Name>RegistryValues</Name>
+				<Name>RawValues</Name>
 				<GetScriptBlock>
-					[PSADTNXT.Extensions.NxtPsadtExtensions]::GetRegistryValues($this)
+					[PSADTNXT.Extensions.NxtPsadtExtensions]::GetRawValues($this)
 				</GetScriptBlock>
 			</ScriptProperty>
 			<ScriptMethod>
