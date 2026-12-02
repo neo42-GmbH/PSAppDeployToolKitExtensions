@@ -114,6 +114,7 @@ The configuration itself is not exposed to the deployment script. Its values are
 | `ManagedShortcuts` | `$adtSession.NXT.ManagedShortcuts` |
 | `ManagedApplications` | `$adtSession.NXT.ManagedApplications` |
 | `Deployment.InstallLocation` | `$adtSession.NXT.InstallLocation` |
+| `Deployment.UserPartRevision` | `$adtSession.NXT.UserPartRevision` |
 | `Deployment.Installation` | `$adtSession.NXT.Install` |
 | `Deployment.Uninstallation` | `$adtSession.NXT.Uninstall` |
 | `Variables` | `$adtSession.NXT.Variables` |
@@ -298,6 +299,7 @@ Parent: `/Deployment/`
 | Value | Type | Req. | Default | Description |
 |:------|:-----|:----:|:--------|:------------|
 | `InstallLocation` | string | | | Installation directory of the main application. Must be a rooted path. Used as fallback to determine the application size and available as `%InstallLocation%` and `$adtSession.NXT.InstallLocation`. |
+| `UserPartRevision` | string | | from `Package.Version` | Active Setup revision of the user part: one to four comma separated numbers, e.g. `'2024,09,17,01'`. The user part runs again for every user once this value increases. If omitted, it is built from `Package.Version` (e.g. `1.2.3` → `1,2,3,0`). Available as `$adtSession.NXT.UserPartRevision`. |
 | `Installation` | hashtable | | | See [Installation](#installation). |
 | `Uninstallation` | hashtable | | | See [Uninstallation](#uninstallation). If omitted, the `Method` of `Installation` is used with default values. |
 
