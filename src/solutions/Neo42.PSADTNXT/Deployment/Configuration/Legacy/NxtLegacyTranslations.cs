@@ -400,6 +400,7 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 			return new NxtDeploymentContainerModel
 			{
 				InstallLocation = string.IsNullOrWhiteSpace(legacyModel.InstallLocation) ? null : legacyModel.InstallLocation,
+				UserPartRevision = string.IsNullOrWhiteSpace(legacyModel.UserPartRevision) ? null : legacyModel.UserPartRevision.Trim(),
 				Installation = legacyModel.TranslateInstallationModel(),
 				Uninstallation = legacyModel.TranslateUninstallationModel()
 			};

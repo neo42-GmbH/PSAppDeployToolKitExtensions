@@ -35,7 +35,6 @@
 	- AppendVersionToPackageName
 
 	Properties removed (v4):
-	- UserPartRevision: Versioning is managed automatically (constructed from Package.Version). Reinstalls are detected and applied regardless of revision.
 	- InstallerVersion: This field was not used by the deployment logic and should have been a custom variable if required.
 	- App: This property should not have been configurable, as this folder must reside within the package root.
 #>
@@ -326,10 +325,16 @@
 		# -- Location the main application will be installed into, if applicable.
 		# -- Will be used as fallback method to detect the application size.
 		# -- [Migrated from v3.InstallLocation]
-		InstallLocation = $null # @schema type: [string, null], default: null
+		InstallLocation  = $null # @schema type: [string, null], default: null
+
+		# -- Active Setup compatible revision of the user part, consisting of one to four comma separated numbers (e.g. '2024,09,17,01').
+		# -- The user part runs again for each user once this value increases. Applies to installation and uninstallation user parts.
+		# -- If $null, the revision is constructed from Package.Version (e.g. 1.2.3 -> '1,2,3,0').
+		# -- [Migrated from v3.UserPartRevision]
+		UserPartRevision = $null # @schema type: [string, null], default: Package.Version
 
 		# -- The installation instructions.
-		Installation    = @{
+		Installation     = @{
 			# -- Method to use for the installation.
 			# -- $null: Installation is performed via custom script logic only.
 			# -- MSI: Microsoft Installer package (.msi, .msp)
@@ -456,7 +461,7 @@
 		}
 
 		# -- The uninstallation instructions.
-		Uninstallation  = @{
+		Uninstallation   = @{
 			# -- Method to use for the uninstallation.
 			# -- [Migrated from v3.UninstallMethod]
 			Method          = $null # @schema type: [enum, null], enum: [Setup, MSI, AppX, InnoSetup, BitRockInstaller, Burn, Nullsoft, Copy], default: null

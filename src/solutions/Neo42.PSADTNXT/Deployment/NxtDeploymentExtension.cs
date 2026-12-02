@@ -134,7 +134,9 @@ namespace PSADTNXT.Deployment
 			CloseProcesses = GetCloseProcesses(packageConfig);
 			ManagedShortcuts = GetManagedShortcuts(packageConfig);
 			ManagedApplications = packageConfig.ManagedApplications?.Select(ConvertToCriteria).ToList() ?? [];
-			UserPartRevision = packageConfig.Package.Version.Replace(".", ",") + string.Concat(Enumerable.Repeat(",0", 3 - packageConfig.Package.Version.Count(c => c == '.')));
+			UserPartRevision = !string.IsNullOrWhiteSpace(packageConfig.Deployment?.UserPartRevision)
+				? packageConfig.Deployment!.UserPartRevision!
+				: packageConfig.Package.Version.Replace(".", ",") + string.Concat(Enumerable.Repeat(",0", 3 - packageConfig.Package.Version.Count(c => c == '.')));
 			InstallLocation = !string.IsNullOrWhiteSpace(packageConfig.Deployment?.InstallLocation) ? new(packageConfig.Deployment!.InstallLocation) : null;
 			Install = GetInstallInstructions(packageConfig);
 			Uninstall = GetUninstallInstructions(packageConfig);

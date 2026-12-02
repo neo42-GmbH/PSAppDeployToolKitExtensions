@@ -9,6 +9,9 @@ namespace PSADTNXT.Deployment.Configuration
 		[ValidPath(Root = ValidPathRoot.Rooted)]
 		public string? InstallLocation { get; set; }
 
+		[RegularExpression(@"^\d+(,\d+){0,3}$", ErrorMessage = "The field {0} must consist of one to four comma separated numbers, e.g. 2024,09,17,01.")]
+		public string? UserPartRevision { get; set; }
+
 		public NxtInstallationModel? Installation { get; set; } = null!;
 
 		public NxtUninstallationModel? Uninstallation { get; set; }
