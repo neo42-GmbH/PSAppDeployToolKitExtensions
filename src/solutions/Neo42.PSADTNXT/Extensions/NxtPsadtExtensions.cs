@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -16,6 +18,8 @@ namespace PSADTNXT.Extensions
 		private const string UPGRADE_CODE_REGISTRY = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UpgradeCodes";
 
 		private const string PROVISIONED_PACKAGE_SUBKEY = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications";
+
+		private static readonly ReadOnlyDictionary<string, object?> _emptyRawValues = new(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase));
 
 		/// <summary>
 		/// Converts a <see cref="RegistryKey"/> to an <see cref="InstalledApplication"/> object.
@@ -155,12 +159,52 @@ namespace PSADTNXT.Extensions
 
 		public static bool IsBurnInstaller(this InstalledApplication application)
 		{
-			if (!application.IsArp())
+			return application.TryGetRawValue<string>("BundleProviderKey", out var providerKey) && providerKey.Equals(application.PSChildName, StringComparison.OrdinalIgnoreCase);
+		}
+
+		/// <summary>
+		/// Gets all values of the uninstall registry key the application was read from.
+		/// The values are read from the registry on every call.
+		/// </summary>
+		/// <param name="application">The application to read the values for.</param>
+		/// <returns>A read-only, case-insensitive dictionary of value names and data. Empty for non-ARP entries or if the key does not exist.</returns>
+		public static ReadOnlyDictionary<string, object?> GetRawValues(this InstalledApplication application)
+		{
+			using var key = OpenKey(application);
+			return key?.GetValues() ?? _emptyRawValues;
+		}
+
+		/// <summary>
+		/// Gets a single value of the uninstall registry key the application was read from.
+		/// </summary>
+		/// <param name="application">The application to read the value for.</param>
+		/// <param name="name">The name of the registry value. Case-insensitive.</param>
+		/// <param name="defaultValue">The value returned if the registry value does not exist.</param>
+		/// <returns>The registry value data or <paramref name="defaultValue"/>.</returns>
+		public static object? GetRawValue(this InstalledApplication application, string name, object? defaultValue = null)
+		{
+			using var key = OpenKey(application);
+			return key is null ? defaultValue : key.GetValue(name, defaultValue);
+		}
+
+		/// <summary>
+		/// Tries to get a single value of the uninstall registry key the application was read from as <typeparamref name="T"/>.
+		/// </summary>
+		/// <typeparam name="T">The expected type of the registry value data.</typeparam>
+		/// <param name="application">The application to read the value for.</param>
+		/// <param name="name">The name of the registry value. Case-insensitive.</param>
+		/// <param name="value">The registry value data if found and of type <typeparamref name="T"/>.</param>
+		/// <returns><see langword="true"/> if the value exists and is of type <typeparamref name="T"/>, otherwise <see langword="false"/>.</returns>
+		public static bool TryGetRawValue<T>(this InstalledApplication application, string name, out T value)
+		{
+			if (application.GetRawValue(name) is T typedValue)
 			{
-				return false;
+				value = typedValue;
+				return true;
 			}
-			using var key = application.PSPath.ToRegistryKeyFromPSProviderPath();
-			return key != null && key.GetValue("BundleProviderKey") is string providerKey && providerKey.Equals(application.PSChildName, StringComparison.OrdinalIgnoreCase);
+
+			value = default!;
+			return false;
 		}
 
 		public static void Hide(this InstalledApplication application)
@@ -181,6 +225,20 @@ namespace PSADTNXT.Extensions
 			}
 			using var key = NxtPowerShell.ToRegistryKeyFromPSProviderPath(application.PSPath, true);
 			key?.DeleteValue("SystemComponent", false);
+		}
+
+		/// <summary>
+		/// Opens the uninstall registry key the application was read from as read-only.
+		/// </summary>
+		/// <returns>The opened key, or <see langword="null"/> for non-ARP entries or if the key does not exist. The caller must dispose it.</returns>
+		private static RegistryKey? OpenKey(this InstalledApplication application)
+		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
+			return application.IsArp() ? application.PSPath.ToRegistryKeyFromPSProviderPath() : null;
 		}
 
 		public static ApplicationStore GetApplicationStore(this InstalledApplication application)

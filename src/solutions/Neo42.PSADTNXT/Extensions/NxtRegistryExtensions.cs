@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using Microsoft.Win32;
 
@@ -102,6 +104,27 @@ namespace PSADTNXT.Extensions
 				key.GetHive(),
 				key.View
 			);
+		}
+
+		/// <summary>
+		/// Gets all values of the specified registry key.
+		/// </summary>
+		/// <param name="key">The registry key whose values are to be retrieved.</param>
+		/// <returns>A read-only, case-insensitive dictionary of value names and data, matching how the registry treats value names.</returns>
+		public static ReadOnlyDictionary<string, object?> GetValues(this RegistryKey key)
+		{
+			if (key == null)
+			{
+				throw new ArgumentNullException(nameof(key));
+			}
+
+			var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+			foreach (var valueName in key.GetValueNames())
+			{
+				values[valueName] = key.GetValue(valueName);
+			}
+
+			return new ReadOnlyDictionary<string, object?>(values);
 		}
 
 		/// <summary>
