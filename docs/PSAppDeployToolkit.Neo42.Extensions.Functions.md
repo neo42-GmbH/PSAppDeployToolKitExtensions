@@ -2908,6 +2908,7 @@ Get-NXTRegisteredPackage
     [-Installed <bool>]
     [-Exclude <guid[]>]
     [-RegistryKeyName <string>]
+    [-Filter <scriptblock>]
     [<CommonParameters>]
 ```
 
@@ -2948,6 +2949,14 @@ Get-NXTRegisteredPackage -RegistryKeyName neoPackages -PackageId "{12345678-1234
 
 This example retrieves information about a specific package that is registered under the "neoPackages" registry key.
 This does not rely on the uninstall key back reference being present, so it can be used to get information about packages that are registered but not installed.
+
+#### Example 3
+
+```PowerShell
+Get-NXTRegisteredPackage -Filter { $_.Developer -eq 'neo42' -and $_.Version -ge [System.Version]'2.0' }
+```
+
+This example retrieves all installed packages of the developer "neo42" with a version of 2.0 or higher.
 
 ### INPUTS
 
@@ -3007,6 +3016,19 @@ Filters the results based on the specified registry packages key.
 |:---|:---|
 |Type:|String|
 |Aliases:|RegPackagesKey, RegistryKey|
+|Position:|Named|
+|Default value:|None|
+|Required:|False|
+|Accept pipeline input:|False|
+|Accept wildcard characters:|False|
+
+#### -Filter
+
+An optional script block used to filter the retrieved packages. The script block should return $true for the desired package(s).
+
+|Property|Value|
+|:---|:---|
+|Type:|ScriptBlock|
 |Position:|Named|
 |Default value:|None|
 |Required:|False|
