@@ -19,7 +19,7 @@
 
 			if ($ADTSession.GetDeploymentStatus() -ne [PSADT.Module.DeploymentStatus]::Complete) {
 				if ($ADTSession.NXT.ClosedProcesses) {
-					Write-ADTLogEntry -Severity Warning -Message 'Skipping start of closed apps, as the deployment was not considered successful.'
+					Write-ADTLogEntry -Severity Warning -Message 'Skipping start of closed apps, as the deployment status prevented it.'
 				}
 				return
 			}
