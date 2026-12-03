@@ -16,7 +16,7 @@
 					if (-not $script:Hooked) {
 						Write-ADTLogEntry -Message 'Adding [Empirum] based deployment logic into module hooks.'
 						Add-ADTModuleCallback -HookPoint PostClose -Callback $script:CommandTable.'Invoke-NXTEmpirumPostAction'
-						Add-NXTDeploymentCallback -HookPoint CustomInstallAndReinstallPreInstallAndReinstall -Callback $script:CommandTable.'Remove-NXTOldEmpirumApplication' -Prepend
+						Add-NXTDeploymentCallback -HookPoint CustomInstallAndReinstallPreCleanup -Callback $script:CommandTable.'Remove-NXTOldEmpirumApplication'
 						Add-NXTDeploymentCallback -HookPoint CustomSoftMigrationEnd -Callback $script:CommandTable.'Remove-NXTOldEmpirumApplication' -Prepend
 						Add-NXTDeploymentCallback -HookPoint CustomUninstallEnd -Callback $script:CommandTable.'Remove-NXTCurrentEmpirumEntry' -Prepend
 					}
