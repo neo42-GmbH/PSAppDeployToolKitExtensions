@@ -190,8 +190,8 @@
 						Invoke-NXTArpKeyOperation -ADTSession $ADTSession -Purge
 
 						# Uninstall old versions if configured
-						Write-ADTLogEntry -Message 'Checking for previously registered packages and cleaning them up.'
 						. $callHook ([PSADTNXT.Deployment.DeploymentHookPoint]::CustomInstallAndReinstallPreCleanup)
+						Write-ADTLogEntry -Message 'Checking for previously registered packages and cleaning them up.'
 						Remove-NXTOldPackage -ADTSession $ADTSession
 
 						#region Invoke-NXTDeployment PreInstall/Reinstall
