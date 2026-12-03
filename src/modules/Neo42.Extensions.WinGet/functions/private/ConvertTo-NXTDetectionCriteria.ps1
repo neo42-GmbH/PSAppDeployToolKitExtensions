@@ -55,19 +55,7 @@
 				}
 			}
 			elseif ($DeploymentMethod -eq [PSADTNXT.Deployment.DeploymentMethod]::AppX) {
-				$criteria['Identifier'] = if (-not [System.String]::IsNullOrWhiteSpace($Model.PackageFamilyName)) {
-					$Model.PackageFamilyName
-				}
-				else {
-					[System.Collections.Hashtable]$errorParams = @{
-						Exception         = [System.InvalidOperationException]::new('The installer manifest does not specify a PackageFamilyName for AppX deployment, and the installer file could not be found to attempt extraction of the family name.')
-						Category          = [System.Management.Automation.ErrorCategory]::InvalidData
-						ErrorId           = 'AppXPackageFamilyNameNotFound'
-						RecommendedAction = 'Specify a valid installer file or include a PackageFamilyName in the installer manifest.'
-						TargetObject      = $Model
-					}
-					throw (New-ADTErrorRecord @errorParams)
-				}
+				$filters.Add((Get-NXTMethodFilter -DeploymentMethod $DeploymentMethod -PackageFamilyName $Model.PackageFamilyName))
 			}
 			elseif (-not [System.String]::IsNullOrWhiteSpace($Model.ProductCode)) {
 				$criteria['Identifier'] = $Model.ProductCode
