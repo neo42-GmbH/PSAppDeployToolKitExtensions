@@ -72,14 +72,30 @@
 					[System.String[]]$uninstallStringParts = ConvertFrom-NXTCommandLine -InputObject ($empirumMachineSetupKey.GetValue('UninstallString'))
 					if ($uninstallStringParts -and $uninstallStringParts.Count -gt 1) {
 						[System.String]$uninstallBinary = [PSADTNXT.Shell.NxtCommandLine]::SearchPath($uninstallStringParts[0], [System.EnvironmentVariableTarget]::Machine)
-						[System.Boolean]$machineSetup = [System.Byte]$empirumMachineSetupKey.GetValue('MachineSetup', 0)
-						[System.String]$logFilePath = [System.IO.Path]::Combine($adtSession.LogPath, "emp_old_uninstall_$($adtEnvironment.DeploymentTimestamp).log")
-
-						$arguments.AddRange([System.String[]]$uninstallStringParts[1..($uninstallStringParts.Length - 1)])
-						$arguments.AddRange(([System.String[]]@('/X8', '/S0', '/F', "/E+$logFilePath")))
-						if ($machineSetup) { $arguments.Add('/AW') }
-
-						$adtSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -FilePath $uninstallBinary -ArgumentList $arguments -ExitOnProcessFailure))
+						[System.String]$uninstallInf = [PSADTNXT.Shell.NxtCommandLine]::SearchPath($uninstallStringParts[1], [System.EnvironmentVariableTarget]::Machine)
+						[System.String]$skipReason = (
+							"$(if (-not $uninstallBinary) {
+								'Setup.exe part in uninstall string is empty. '
+							} elseif (-not (Test-Path -Path $uninstallBinary)) {
+								"Setup.exe not found in the file system: [$($uninstallBinary)]. "
+							})" + `
+								"$(if (-not $uninstallInf) {
+									'Setup.inf part in uninstall string is empty. '
+								} elseif (-not (Test-Path -Path $uninstallInf)) {
+									"Setup.inf not found in the file system: [$($uninstallInf)]. "
+								})".Trim()
+						)
+						if ($skipReason) {
+							Write-ADTLogEntry -Message "Skipping the uninstallation. Reason: $skipReason."
+						}
+						else {
+							[System.Boolean]$machineSetup = [System.Byte]$empirumMachineSetupKey.GetValue('MachineSetup', 0)
+							[System.String]$logFilePath = [System.IO.Path]::Combine($adtSession.LogPath, "emp_old_uninstall_$($adtEnvironment.DeploymentTimestamp).log")
+							$arguments.AddRange([System.String[]]$uninstallStringParts[1..($uninstallStringParts.Length - 1)])
+							$arguments.AddRange(([System.String[]]@('/X8', '/S0', '/F', "/E+$logFilePath")))
+							if ($machineSetup) { $arguments.Add('/AW') }
+							$adtSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -FilePath $uninstallBinary -ArgumentList $arguments -ExitOnProcessFailure))
+						}
 					}
 					else {
 						Write-ADTLogEntry -Severity Error -Message 'Cannot run uninstallation, as uninstall string is not valid.'
