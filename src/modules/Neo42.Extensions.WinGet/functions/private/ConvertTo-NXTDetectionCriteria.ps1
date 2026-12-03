@@ -37,10 +37,10 @@
 				foreach ($entry in $Model.AppsAndFeaturesEntries) {
 					[System.Collections.Generic.List[System.String]]$entryFilters = [System.Collections.Generic.List[System.String]]::new()
 					if (-not [System.String]::IsNullOrWhiteSpace($entry.UpgradeCode) -and -not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) {
-						$entryFilters.Add("`(`$_.UpgradeCode -eq '$($entry.UpgradeCode)' -or `$_.ProductCode -eq '$($entry.ProductCode)')")
+						$entryFilters.Add("`(`$_.UpgradeCode -eq '$($entry.UpgradeCode)' -or `$_.PSChildName -eq '$($entry.ProductCode)')")
 					}
 					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.UpgradeCode)) { $entryFilters.Add("`$_.UpgradeCode -eq '$($entry.UpgradeCode)'") }
-					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) { $entryFilters.Add("`$_.ProductCode -eq '$($entry.ProductCode)'") }
+					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) { $entryFilters.Add("`$_.PSChildName -eq '$($entry.ProductCode)'") }
 
 					if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) { $entryFilters.Add("`$_.DisplayName -eq '$($entry.DisplayName)'") }
 					if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayVersion)) { $entryFilters.Add("`$_.DisplayVersion -eq '$($entry.DisplayVersion)'") }
