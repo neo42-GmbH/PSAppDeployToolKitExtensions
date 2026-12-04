@@ -37,21 +37,39 @@
 				foreach ($entry in $Model.AppsAndFeaturesEntries) {
 					[System.Collections.Generic.List[System.String]]$entryFilters = [System.Collections.Generic.List[System.String]]::new()
 					if (-not [System.String]::IsNullOrWhiteSpace($entry.UpgradeCode) -and -not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) {
-						$entryFilters.Add("`(`$_.UpgradeCode -eq '$($entry.UpgradeCode)' -or `$_.PSChildName -eq '$($entry.ProductCode)')")
+						$entryFilters.Add(
+							'(' +
+							"`$_.UpgradeCode -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.UpgradeCode))'" +
+							' -or ' +
+							"`$_.PSChildName -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.ProductCode))'" +
+							')'
+						)
 					}
-					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.UpgradeCode)) { $entryFilters.Add("`$_.UpgradeCode -eq '$($entry.UpgradeCode)'") }
-					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) { $entryFilters.Add("`$_.PSChildName -eq '$($entry.ProductCode)'") }
+					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.UpgradeCode)) {
+						$entryFilters.Add("`$_.UpgradeCode -eq '$($entry.UpgradeCode)")
+					}
+					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) {
+						$entryFilters.Add("`$_.PSChildName -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.ProductCode))'")
+					}
 
-					if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) { $entryFilters.Add("`$_.DisplayName -eq '$($entry.DisplayName)'") }
-					if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayVersion)) { $entryFilters.Add("[PSADTNXT.Application.NxtVersion]::FromString('$($entry.DisplayVersion)').Equals(`$_.DisplayVersion)") }
-					if (-not [System.String]::IsNullOrWhiteSpace($entry.Publisher)) { $entryFilters.Add("`$_.Publisher -eq '$($entry.Publisher)'") }
+					if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) {
+						$entryFilters.Add("`$_.DisplayName -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.DisplayName))'")
+					}
+					if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayVersion)) {
+						$entryFilters.Add("[PSADTNXT.Application.NxtVersion]::FromString('$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.DisplayVersion))').Equals(`$_.DisplayVersion)")
+					}
+					if (-not [System.String]::IsNullOrWhiteSpace($entry.Publisher)) {
+						$entryFilters.Add("`$_.Publisher -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.Publisher))'")
+					}
 					if (-not [System.String]::IsNullOrWhiteSpace($entry.InstallerType) -and
 						-not [System.String]::IsNullOrWhiteSpace(([System.String]$methodFilter = Get-NXTMethodFilter -DeploymentMethod $entry.InstallerType -PackageFamilyName $Model.PackageFamilyName))
 					) {
 						$entryFilters.Add($methodFilter)
 					}
 
-					if ($entryFilters) { $filters.Add("($([System.String]::Join(' -and ', $entryFilters)))") }
+					if ($entryFilters) {
+						$filters.Add("($([System.String]::Join(' -and ', $entryFilters)))")
+					}
 				}
 			}
 			elseif ($DeploymentMethod -eq [PSADTNXT.Deployment.DeploymentMethod]::AppX) {
@@ -65,16 +83,20 @@
 				([System.Collections.ObjectModel.ReadOnlyDictionary[System.String, System.Object]]$msiProperties = Get-ADTMsiTableProperty -LiteralPath $Installer.FullName -Table 'Property' -InformationAction SilentlyContinue) -and
 				-not [System.String]::IsNullOrWhiteSpace($msiProperties['UpgradeCode'])
 			) {
-				$filters.Add("`$_.UpgradeCode -eq '$($msiProperties['UpgradeCode'])' -or `$_.ProductCode -eq '$($msiProperties['ProductCode'])'")
+				$filters.Add(
+					"`$_.UpgradeCode -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($msiProperties['UpgradeCode']))'" +
+					' -or ' +
+					"`$_.ProductCode -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($msiProperties['ProductCode']))'"
+				)
 			}
 			else {
 				[System.Collections.Generic.List[System.String]]$entryFilters = [System.Collections.Generic.List[System.String]]::new()
 
-				$entryFilters.Add("`$_.DisplayName -match '$(ConvertTo-NXTRegexQuery -Text $Name)'")
-				$entryFilters.Add("`$_.Publisher -match '^`$|$(ConvertTo-NXTRegexQuery -Text $Vendor)'")
+				$entryFilters.Add("`$_.DisplayName -match '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent((ConvertTo-NXTRegexQuery -Text $Name)))'")
+				$entryFilters.Add("`$_.Publisher -match '^`$|$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent((ConvertTo-NXTRegexQuery -Text $Vendor)))'")
 
-				if (([System.String]$methodFilter = Get-NXTMethodFilter -DeploymentMethod $DeploymentMethod)) {
-					$entryFilters.Add($methodFilter)
+				if (([System.Management.Automation.ScriptBlock]$methodFilter = Get-NXTMethodFilter -DeploymentMethod $DeploymentMethod)) {
+					$entryFilters.Add($methodFilter.ToString().Trim())
 				}
 
 				$filters.Add([System.String]::Join(' -and ', $entryFilters))
