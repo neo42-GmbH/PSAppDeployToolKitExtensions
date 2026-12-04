@@ -95,16 +95,15 @@
 						if ($machineSetup) { $arguments.Add('/AW') }
 
 						$adtSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -FilePath $setupExe.FullName -ArgumentList $arguments -ExitOnProcessFailure))
+
+						# Clear the old Empirum app path
+						if (([System.String]$appPath = $empirumMachineSetupKey.GetValue('AppPath')) -and [System.IO.Directory]::Exists($appPath)) {
+							Write-ADTLogEntry -Message "Clearing old Empirum directory [$appPath]."
+							[System.IO.Directory]::Delete($appPath, $true)
+							Remove-NXTEmptyFolder -Path "$appPath\.." -RootPath "$appPath\..\.."
+						}
 					}
 				}
-
-				# Clear the old Empirum app path
-				if (([System.String]$appPath = $empirumMachineSetupKey.GetValue('AppPath')) -and [System.IO.Directory]::Exists($appPath)) {
-					Write-ADTLogEntry -Message "Clearing old Empirum directory [$appPath]."
-					[System.IO.Directory]::Delete($appPath, $true)
-					Remove-NXTEmptyFolder -Path "$appPath\.." -RootPath "$appPath\..\.."
-				}
-
 				$empirumMachineSetupKey.Close()
 			}
 
