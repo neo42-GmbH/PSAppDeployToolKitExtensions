@@ -31,6 +31,13 @@
 				Start-NXTClosedProcess -ADTSession $adtSession
 			}
 
+			# Make sure the package registry root never ends up without subkeys, as external tools might remove it otherwise
+			if ($adtSession.NXT.DeploymentType.IsMachinePart) {
+				[Microsoft.Win32.RegistryKey]$rootKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+				$rootKey.CreateSubKey("$([System.IO.Path]::GetDirectoryName($adtSession.NXT.Package.RegistryKey))\PSAppDeployToolkit").Close()
+				$rootKey.Close()
+			}
+
 			# Don't run any actions. FastRetry indicates that the deployment has been deferred or should continue at a later time.
 			if ($adtSession.GetDeploymentStatus() -eq [PSADT.Module.DeploymentStatus]::FastRetry) {
 				Write-ADTLogEntry -Message 'Deployment status is FastRetry. Skipping close actions.'
