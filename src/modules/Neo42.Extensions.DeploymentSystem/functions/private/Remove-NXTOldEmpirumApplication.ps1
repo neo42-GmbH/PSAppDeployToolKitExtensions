@@ -67,14 +67,13 @@
 		foreach ($empirumMachineVersionKey in $empirumMachineVersionKeys) {
 			if ([Microsoft.Win32.RegistryKey]$empirumMachineSetupKey = $empirumMachineVersionKey.OpenSubKey('Setup')) {
 				if ($adtSession.NXT.Package.UninstallOld) {
-					if (-not ([System.IO.FileInfo]$setupInf = $empirumMachineSetupKey.GetValue('SrcSetupInf')) -or -not $setupInf.Exists) {
+					[System.Collections.Generic.List[System.String]]$uninstallStringParts = ConvertFrom-NXTCommandLine -InputObject ($empirumMachineSetupKey.GetValue('UninstallString'))
+					if (-not ([System.IO.FileInfo]$setupInf = $uninstallStringParts.Find({ $args[0] -like '\Setup.inf' })) -or -not $setupInf.Exists) {
 						Write-ADTLogEntry -Severity Warning -Message 'The linked [Setup.inf] for this package does not exist anymore. We cannot uninstall using [Empirum] based logic.'
 					}
 					else {
 						Write-ADTLogEntry -Message "Uninstalling old Empirum package [$($empirumMachineVersionKey.Name)]."
-
 						[System.Collections.Generic.List[System.String]]$arguments = [System.Collections.Generic.List[System.String]]::new()
-						[System.String[]]$uninstallStringParts = ConvertFrom-NXTCommandLine -InputObject ($empirumMachineSetupKey.GetValue('UninstallString'))
 						if ($uninstallStringParts -and $uninstallStringParts.Count -gt 1) {
 							[System.String]$uninstallBinary = [PSADTNXT.Shell.NxtCommandLine]::SearchPath($uninstallStringParts[0], [System.EnvironmentVariableTarget]::Machine)
 							[System.Boolean]$machineSetup = [System.Byte]$empirumMachineSetupKey.GetValue('MachineSetup', 0)
