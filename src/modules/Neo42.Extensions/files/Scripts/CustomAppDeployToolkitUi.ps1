@@ -7,7 +7,7 @@ Most of the codebase is changed but the functionality is the same.
 This script is not intended to be used directly but is called by the Show-NXTInstallationWelcome function.
 #>
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleTypes', '', Justification = 'Types are added.')]
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Switches')]
 param (
 	[Parameter(Mandatory)]
 	[System.Collections.Hashtable[]]
@@ -19,21 +19,31 @@ param (
 	[Parameter(Mandatory)]
 	[System.String]
 	$Title,
+	[Parameter(ParameterSetName = 'Switches')]
 	[System.Management.Automation.SwitchParameter]
 	$CustomText,
+	[Parameter(ParameterSetName = 'Switches')]
 	[System.Management.Automation.SwitchParameter]
 	$NotTopMost,
+	[Parameter(ParameterSetName = 'Switches')]
 	[System.Management.Automation.SwitchParameter]
 	$PersistPrompt,
+	[Parameter(ParameterSetName = 'Switches')]
 	[System.Management.Automation.SwitchParameter]
 	$HideCloseButton,
+	[Parameter(ParameterSetName = 'Switches')]
 	[System.Management.Automation.SwitchParameter]
 	$AllowMove,
+	[Parameter(ParameterSetName = 'Switches')]
 	[System.Management.Automation.SwitchParameter]
 	$MinimizeWindows,
+	[Parameter(ParameterSetName = 'Switches')]
 	[Alias('AllowDefer')]
 	[System.Management.Automation.SwitchParameter]
 	$AllowDeferCloseProcesses,
+	[Parameter(Mandatory, ParameterSetName = 'Options')]
+	[System.Int32]
+	$Options,
 	[ValidateSet('Abort', 'Continue')]
 	[System.String]
 	$ContinueType = 'Abort',
@@ -63,18 +73,33 @@ $ScriptDirectory = $ScriptDirectory | & { process { if ([System.IO.Path]::IsPath
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore
 Import-Module -Force -Name "$moduleRoot\PSAppDeployToolkit"
+
+# Load the extension assembly for the shared UI types. Network locations require an unsafe load.
+[System.String]$nxtAssemblyPath = [System.IO.Path]::GetFullPath("$PSScriptRoot\..\lib\$(if ($PSVersionTable.PSEdition.Equals('Desktop')) { 'net472' } else { 'net8.0' })\PSADTNXT.dll")
+if ([System.Uri]::new($nxtAssemblyPath).IsUnc -or (($nxtAssemblyPath -match '^[A-Z]:\\') -and [System.IO.DriveInfo]::new($Matches.0).DriveType.Equals([System.IO.DriveType]::Network))) {
+	$null = [System.Reflection.Assembly]::UnsafeLoadFrom($nxtAssemblyPath)
+}
+else {
+	$null = [System.Reflection.Assembly]::LoadFrom($nxtAssemblyPath)
+}
+
+# Expand the options into the individual switches if passed as flags.
+if ($PSCmdlet.ParameterSetName -eq 'Options') {
+	[PSADTNXT.UI.LegacyWelcomeOptions]$uiOptions = $Options
+	$CustomText = $uiOptions.HasFlag([PSADTNXT.UI.LegacyWelcomeOptions]::CustomText)
+	$NotTopMost = $uiOptions.HasFlag([PSADTNXT.UI.LegacyWelcomeOptions]::NotTopMost)
+	$PersistPrompt = $uiOptions.HasFlag([PSADTNXT.UI.LegacyWelcomeOptions]::PersistPrompt)
+	$HideCloseButton = $uiOptions.HasFlag([PSADTNXT.UI.LegacyWelcomeOptions]::HideCloseButton)
+	$AllowMove = $uiOptions.HasFlag([PSADTNXT.UI.LegacyWelcomeOptions]::AllowMove)
+	$MinimizeWindows = $uiOptions.HasFlag([PSADTNXT.UI.LegacyWelcomeOptions]::MinimizeWindows)
+	$AllowDeferCloseProcesses = $uiOptions.HasFlag([PSADTNXT.UI.LegacyWelcomeOptions]::AllowDeferCloseProcesses)
+}
+
 Initialize-ADTModule -ScriptDirectory $ScriptDirectory
 [System.Collections.Hashtable]$adtStrings = Get-ADTStringTable
 [System.Collections.Hashtable]$adtConfig = Get-ADTConfig
 $script:Timeout = if (-not $PSBoundParameters.ContainsKey('Timeout')) { [System.TimeSpan]::FromSeconds($adtConfig['UI']['DefaultTimeout']) } else { $Timeout }
 [System.Diagnostics.Process]$script:ParentProcess = [PSADT.ProcessManagement.ProcessUtilities]::GetParentProcess()
-
-[System.Collections.Hashtable]$script:ExitCodes = @{
-	Close    = 1001
-	Defer    = 1003
-	Timeout  = 1004
-	Continue = 1005
-}
 #endregion Initialization
 
 #region Window and control variables
@@ -129,7 +154,7 @@ if ($AllowMove) {
 $control_CloseButton.add_Click($closeButtonClickHandler)
 
 [System.Management.Automation.ScriptBlock]$deferButtonClickHandler = {
-	$control_MainWindow.Tag = $script:ExitCodes['Defer']
+	$control_MainWindow.Tag = [PSADTNXT.UI.LegacyWelcomeWindowCodes]::Defer
 	$control_MainWindow.Close()
 }
 $control_DeferButton.add_Click($deferButtonClickHandler)
@@ -140,7 +165,7 @@ $control_DeferButton.add_Click($deferButtonClickHandler)
 	$control_HeaderPanel.Opacity = 1
 	$control_MainPanel.IsEnabled = $true
 	$control_MainPanel.Opacity = 1
-	$control_MainWindow.Tag = $script:ExitCodes['Close']
+	$control_MainWindow.Tag = [PSADTNXT.UI.LegacyWelcomeWindowCodes]::Close
 	$control_MainWindow.Close()
 }
 $control_PopupCloseApplication.add_Click($popupCloseApplicationClickHandler)
@@ -160,10 +185,12 @@ $welcomeTimer.Interval = [System.TimeSpan]::FromSeconds(1)
 [System.Management.Automation.ScriptBlock]$welcomeTimer_Tick = {
 	$script:Timeout = $script:Timeout.Add([System.TimeSpan]::FromSeconds(-1))
 	if ($script:Timeout -le [System.TimeSpan]::Zero) {
-		$control_MainWindow.Tag = $script:ExitCodes['Timeout']
+		$control_MainWindow.Tag = [PSADTNXT.UI.LegacyWelcomeWindowCodes]::Timeout
 		$control_MainWindow.Close()
 	}
 	elseif ($script:ParentProcess.HasExited) {
+		# Intentionally not a LegacyWelcomeWindowCodes value. Nobody evaluates the result anymore, and
+		# a generic error code must never be mistaken for a valid dialog result by the caller.
 		$control_MainWindow.Tag = 1
 		$control_MainWindow.Close()
 	}
@@ -183,11 +210,11 @@ $welcomeTimer.add_Tick($welcomeTimer_Tick)
 $control_MainWindow.Add_Loaded($mainWindowLoaded)
 
 [System.Management.Automation.ScriptBlock]$mainWindowClosed = {
-	if ((Get-Variable -Name 'welcomeTimerPersist' -ErrorAction SilentlyContinue)) {
+	if (Test-Path -LiteralPath 'variable:welcomeTimerPersist') {
 		$welcomeTimerPersist.remove_Tick($welcomeTimerPersist_Tick)
 		$welcomeTimerPersist.Stop()
 	}
-	if ((Get-Variable -Name 'timerRunningProcesses' -ErrorAction SilentlyContinue)) {
+	if (Test-Path -LiteralPath 'variable:timerRunningProcesses') {
 		$timerRunningProcesses.remove_Tick($timerRunningProcesses_Tick)
 		$timerRunningProcesses.Stop()
 	}
@@ -219,19 +246,24 @@ $control_MainWindow.add_Closing($mainWindowClosingHandler)
 #region Window apply theme
 # Check what theme is in use and apply colors accordingly
 [System.Boolean]$isLightTheme = $true
-if ([Microsoft.Win32.RegistryKey]$themeKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey(
-		[Microsoft.Win32.RegistryHive]::Users,
-		[Microsoft.Win32.RegistryView]::Registry64
-	).OpenSubKey(
-		"$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-	)
-) {
-	if ($null -ne ([System.Nullable[System.Int32]]$appThemeKey = $themeKey.GetValue('AppsUseLightTheme'))) {
-		$isLightTheme = $appThemeKey -eq 1
+[Microsoft.Win32.RegistryKey]$usersKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::Users, [Microsoft.Win32.RegistryView]::Registry64)
+try {
+	if ([Microsoft.Win32.RegistryKey]$themeKey = $usersKey.OpenSubKey("$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize")) {
+		try {
+			if ($null -ne ([System.Nullable[System.Int32]]$appThemeKey = $themeKey.GetValue('AppsUseLightTheme'))) {
+				$isLightTheme = $appThemeKey -eq 1
+			}
+			elseif ($null -ne ([System.Nullable[System.Int32]]$systemThemeKey = $themeKey.GetValue('SystemUsesLightTheme'))) {
+				$isLightTheme = $systemThemeKey -eq 1
+			}
+		}
+		finally {
+			$themeKey.Dispose()
+		}
 	}
-	elseif ($null -ne ([System.Nullable[System.Int32]]$systemThemeKey = $themeKey.GetValue('SystemUsesLightTheme'))) {
-		$isLightTheme = $systemThemeKey -eq 1
-	}
+}
+finally {
+	$usersKey.Dispose()
 }
 
 [System.Management.Automation.ScriptBlock]$assetToBitmap = {
@@ -241,7 +273,7 @@ if ([Microsoft.Win32.RegistryKey]$themeKey = [Microsoft.Win32.RegistryKey]::Open
 		$InputObject
 	)
 	# Assume a path if a . is included (file extension)
-	[System.IO.Stream]$stream = if ($InputObject.Contains('.')) { [System.IO.FileStream]::new($InputObject, [System.IO.FileMode]::Open) } else { [System.IO.MemoryStream]::new([System.Convert]::FromBase64String($InputObject)) }
+	[System.IO.Stream]$stream = if ($InputObject.Contains('.')) { [System.IO.File]::OpenRead($InputObject) } else { [System.IO.MemoryStream]::new([System.Convert]::FromBase64String($InputObject)) }
 	try {
 		[System.Windows.Media.Imaging.BitmapImage]$bitmap = [System.Windows.Media.Imaging.BitmapImage]::new()
 		$bitmap.BeginInit()
@@ -337,26 +369,34 @@ if ($PersistPrompt -and -not $NotTopMost) {
 #endregion Apply UI Parameters
 
 #region Dynamic process evaluation
+# Snapshot of the displayed processes. The list is only rebuilt when it changes to avoid flickering and losing the selection.
+[System.String]$script:ProcessSnapshot = [System.String]::Empty
 [System.Management.Automation.ScriptBlock]$updateProcessUi = {
 	if (-not ([PSADT.ProcessManagement.RunningProcess[]]$runningProcesses = Get-ADTRunningProcesses -ProcessObjects $CloseProcesses)) {
-		$control_MainWindow.Tag = $script:ExitCodes['Continue']
+		$control_MainWindow.Tag = [PSADTNXT.UI.LegacyWelcomeWindowCodes]::Continue
 		if ($control_MainWindow.IsLoaded) {
 			$control_MainWindow.Close()
 		}
 		return
 	}
 
-	$control_CloseApplicationList.BeginInit()
-	$control_CloseApplicationList.Items.Clear()
-	$runningProcesses |
+	[System.Management.Automation.PSObject[]]$processItems = $runningProcesses |
 		Select-Object -Unique -Property @(
 			@{ Name = 'Name'; Expression = { if ([System.String]::IsNullOrWhiteSpace($_.Description)) { $_.Process.Name } else { $_.Description } } },
 			@{ Name = 'StartedBy'; Expression = { if ($_.Username) { $_.Username.Value } else { 'N/A' } } }
-		) |
-		& { process { $null = $control_CloseApplicationList.Items.Add($_) } }
+		)
+	[System.String]$popupListText = [System.String]::Join(', ', ($runningProcesses.Process.Name | Select-Object -Unique))
+	[System.String]$snapshot = [System.String]::Join("`n", @($processItems | & { process { "$($_.Name)`t$($_.StartedBy)" } }) + $popupListText)
+	if ($snapshot -eq $script:ProcessSnapshot) {
+		return
+	}
+	$script:ProcessSnapshot = $snapshot
 
+	$control_CloseApplicationList.BeginInit()
+	$control_CloseApplicationList.Items.Clear()
+	$processItems | & { process { $null = $control_CloseApplicationList.Items.Add($_) } }
 	$control_CloseApplicationList.EndInit()
-	$control_PopupListText.Text = [System.String]::Join(', ', ($runningProcesses.Process.Name | Select-Object -Unique))
+	$control_PopupListText.Text = $popupListText
 }
 
 # Preload the application list, exit immediately if no applications are running
@@ -369,7 +409,8 @@ if ($control_MainWindow.Tag) {
 [System.Windows.Threading.DispatcherTimer]$timerRunningProcesses = [System.Windows.Threading.DispatcherTimer]::new()
 $timerRunningProcesses.Interval = [System.TimeSpan]::FromSeconds(1)
 [System.Management.Automation.ScriptBlock]$timerRunningProcesses_Tick = {
-	$control_MainWindow.Dispatcher.InvokeAsync($updateProcessUi)
+	# DispatcherTimer already ticks on the UI thread, so no dispatcher round trip is needed.
+	& $updateProcessUi
 }
 $timerRunningProcesses.add_Tick($timerRunningProcesses_Tick)
 #endregion Dynamic process evaluation
@@ -386,5 +427,5 @@ if ($MinimizeWindows) {
 	$shellApp.UndoMinimizeAll()
 }
 
-exit $(if ($control_MainWindow.Tag) { $control_MainWindow.Tag } else { $script:ExitCodes['Timeout'] })
+exit $(if ($control_MainWindow.Tag) { $control_MainWindow.Tag } else { [PSADTNXT.UI.LegacyWelcomeWindowCodes]::Timeout })
 #endregion

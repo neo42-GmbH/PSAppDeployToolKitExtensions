@@ -25,7 +25,7 @@
 		[System.Management.Automation.SwitchParameter]
 		$LoadProfile,
 		[System.Management.Automation.SwitchParameter]
-		$ShowLogo,
+		$HideLogo,
 		[System.Diagnostics.ProcessWindowStyle]
 		$WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden,
 		[System.Management.Automation.SwitchParameter]
@@ -42,7 +42,7 @@
 			[System.Text.StringBuilder]$psArguments = [System.Text.StringBuilder]::new()
 			if (-not $Interactive) { $null = $psArguments.Append('-NonI ') }
 			if (-not $LoadProfile) { $null = $psArguments.Append('-NoP ') }
-			if (-not $ShowLogo) { $null = $psArguments.Append('-NoL ') }
+			if ($HideLogo) { $null = $psArguments.Append('-NoL ') }
 			if ($ExecutionPolicy) { $null = $psArguments.Append("-Ex $ExecutionPolicy ") }
 			$null = $psArguments.Append("-W $($WindowStyle.ToString().Substring(0, 2)) ")
 			$null = $psArguments.Append($(if ($Encode) { '-En "' } else { '-C "' }))
