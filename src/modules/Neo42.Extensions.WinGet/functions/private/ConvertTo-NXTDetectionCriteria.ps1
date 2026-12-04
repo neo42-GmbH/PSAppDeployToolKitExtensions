@@ -46,7 +46,7 @@
 						)
 					}
 					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.UpgradeCode)) {
-						$entryFilters.Add("`$_.UpgradeCode -eq '$($entry.UpgradeCode)")
+						$entryFilters.Add("`$_.UpgradeCode -eq '$($entry.UpgradeCode)'")
 					}
 					elseif (-not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) {
 						$entryFilters.Add("`$_.PSChildName -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.ProductCode))'")
@@ -61,10 +61,10 @@
 					if (-not [System.String]::IsNullOrWhiteSpace($entry.Publisher)) {
 						$entryFilters.Add("`$_.Publisher -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($entry.Publisher))'")
 					}
-					if (-not [System.String]::IsNullOrWhiteSpace($entry.InstallerType) -and
-						-not [System.String]::IsNullOrWhiteSpace(([System.String]$methodFilter = Get-NXTMethodFilter -DeploymentMethod $entry.InstallerType -PackageFamilyName $Model.PackageFamilyName))
+					if ($null -ne $entry.InstallerType -and
+						([System.Management.Automation.ScriptBlock]$methodFilter = Get-NXTMethodFilter -DeploymentMethod ([PSADTNXT.WinGet.Configuration.InstallerTypeExtensions]::ToDeploymentMethod($entry.InstallerType)) -PackageFamilyName $Model.PackageFamilyName)
 					) {
-						$entryFilters.Add($methodFilter)
+						$entryFilters.Add($methodFilter.ToString().Trim())
 					}
 
 					if ($entryFilters) {
