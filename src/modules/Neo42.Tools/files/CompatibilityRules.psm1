@@ -74,22 +74,21 @@ function Measure-NXTCustomMigration {
 			}
 			@{ # Migrate usage of package config variable
 				Filter      = {
-					$args[0].GetType() -eq [System.Management.Automation.Language.MemberExpressionAst] -and # Explicitly only use MemberExpressionAst not other types
-					(
-						(
-							$args[0].Expression -is [System.Management.Automation.Language.VariableExpressionAst] -and
-							$args[0].Expression.VariablePath.UserPath.Split(':')[1] -eq 'PackageConfig'
-						) -or
-						(
-							$args[0].Expression -is [System.Management.Automation.Language.MemberExpressionAst] -and
-							$args[0].Expression.Expression -is [System.Management.Automation.Language.VariableExpressionAst] -and
-							$args[0].Expression.Expression.VariablePath.UserPath.Split(':')[1] -eq 'PackageConfig'
-						)
+					# Only match the outermost node of a plain member chain (no method calls) rooted at the PackageConfig variable
+					$args[0].GetType() -eq [System.Management.Automation.Language.MemberExpressionAst] -and
+					$args[0].Parent.GetType() -ne [System.Management.Automation.Language.MemberExpressionAst] -and
+					$(
+						$root = $args[0].Expression
+						while ($root.GetType() -eq [System.Management.Automation.Language.MemberExpressionAst]) { $root = $root.Expression }
+						$root -is [System.Management.Automation.Language.VariableExpressionAst] -and
+						$root.VariablePath.UserPath.Split(':')[1] -eq 'PackageConfig'
 					)
 				}
 				Replacement = {
-					if ($_.Expression -is [System.Management.Automation.Language.VariableExpressionAst]) {
-						switch ($_.Member.Value) {
+					# All values of the legacy package config (NxtLegacyPackageConfigurationModel) are listed explicitly by their path; unknown paths are not migrated
+					[System.Management.Automation.ScriptBlock]$resolve = {
+						param ([System.String]$Path)
+						switch ($Path) {
 							'ScriptAuthor' { '$adtSession.AppScriptAuthor' }
 							'ScriptDate' { '$adtSession.AppScriptDate' }
 							'InstallMethod' { '$adtSession.NXT.Install.Method' }
@@ -113,6 +112,8 @@ function Measure-NXTCustomMigration {
 							'UserPartRevision' { '$adtSession.NXT.UserPartRevision' }
 							'DisplayVersion' { '$adtSession.NXT.Detection.TargetVersion' }
 							'InstallLocation' { '$adtSession.NXT.InstallLocation' }
+							'InstLogFile' { '$([System.IO.Path]::Combine($adtSession.LogPath, $adtSession.NXT.Install.LogFileName))' }
+							'UninstLogFile' { '$([System.IO.Path]::Combine($adtSession.LogPath, $adtSession.NXT.Uninstall.LogFileName))' }
 							'InstFile' { '$adtSession.NXT.Install.Target' }
 							'InstPara' { '$adtSession.NXT.Install.Arguments' }
 							'AppendInstParaToDefaultParameters' { '$adtSession.NXT.Install.Defaults' }
@@ -120,21 +121,30 @@ function Measure-NXTCustomMigration {
 							'UninstPara' { '$adtSession.NXT.Uninstall.Arguments' }
 							'AppendUninstParaToDefaultParameters' { '$adtSession.NXT.Uninstall.Defaults' }
 							'AppKillProcesses' { '$adtSession.NXT.CloseProcesses.ProcessDefinition' }
+							'SoftMigration.File.FullNameToCheck' { '$adtSession.NXT.SoftMigration.Target' }
+							'SoftMigration.File.VersionToCheck' { '$adtSession.NXT.SoftMigration.Version' }
+							{ $_ -match '^PackageSpecificVariables\.[^.]+$' } { "`$adtSession.NXT.Variables.$($_.Split('.')[1])" }
 							{ $_ -in @(
-									'ConfigVersion', 'InventoryID', 'Description', 'TestedOn', 'Dependencies', 'ProductGUID', 'InstallerVersion',
+									'ConfigVersion', 'InventoryID', 'Description', 'TestedOn', 'Dependencies', 'ProductGUID', 'RemovePackagesWithSameProductGUID',
+									'HidePackageUninstallButton', 'HidePackageUninstallEntry', 'InstallerVersion',
 									'UninstallKey', 'UninstallKeyIsDisplayName', 'UninstallKeyContainsWildCards', 'UninstallKeyContainsExpandVariables', 'DisplayNamesToExcludeFromAppSearches'
 								)
 							} { "`$adtSession.NXT.Variables.Legacy_$($_)" }
 							default { "# The PackageConfig value [$_] does not have a direct migration path. Please review manually." }
 						}
 					}
-					else {
-						[System.Management.Automation.Language.MemberExpressionAst]$member = $_
-						switch ($member.Expression.Member.Value) {
-							'PackageSpecificVariables' { "`$adtSession.NXT.Variables.$($member.Member.Value)" }
-							default { "# The PackageConfig value [$_] does not have a direct migration path. Please review manually." }
+
+					# Walk the chain from the outermost to the innermost member; the longest known path wins and is reported on its own node
+					[System.Collections.Generic.List[System.Management.Automation.Language.MemberExpressionAst]]$chain = @()
+					for ($node = $_; $node.GetType() -eq [System.Management.Automation.Language.MemberExpressionAst]; $node = $node.Expression) { $chain.Insert(0, $node) }
+					for ($i = $chain.Count - 1; $i -ge 0; $i--) {
+						[System.String]$path = [System.String]::Join('.', $chain[0..$i].Member.Value)
+						$resolved = & $resolve -Path $path
+						if ($null -ne $resolved) {
+							return @{ Ast = $chain[$i]; Text = $resolved }
 						}
 					}
+					return $null
 				}
 			}
 			@{ # Migrate commonly used expression $(Get-NxtCurrentDisplayVersion).DisplayVersion and (Get-NxtInstalledApplication).DisplayVersion
@@ -151,11 +161,27 @@ function Measure-NXTCustomMigration {
 		foreach ($migrationDefinition in $customMapping) {
 			$ScriptBlockAst.FindAll($migrationDefinition.Filter, $false) | . {
 				process {
-					[System.String]$replacementText = if ($migrationDefinition.Replacement -is [System.Management.Automation.ScriptBlock]) {
-						ForEach-Object -InputObject $_ -Process $migrationDefinition.Replacement
+					$replacement = if ($migrationDefinition.Replacement -is [System.Management.Automation.ScriptBlock]) {
+						# Invoke in a child scope so variables of the replacement do not leak into this scope; $_ is still the matched node
+						& $migrationDefinition.Replacement
 					}
 					else {
 						$migrationDefinition.Replacement
+					}
+
+					# A replacement of $null means this match is intentionally not migrated
+					if ($null -eq $replacement) {
+						return
+					}
+
+					# A replacement can target a different node than the matched one by returning @{ Ast = <node>; Text = <replacement> }
+					[System.Management.Automation.Language.IScriptExtent]$extent = $_.Extent
+					[System.String]$replacementText = if ($replacement -is [System.Collections.IDictionary]) {
+						$extent = $replacement.Ast.Extent
+						$replacement.Text
+					}
+					else {
+						$replacement
 					}
 
 					$infoText = if ($replacementText.StartsWith('#')) {
@@ -169,7 +195,7 @@ function Measure-NXTCustomMigration {
 
 					[Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic.DiagnosticRecord]$record = [Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic.DiagnosticRecord]@{
 						Message           = $infoText
-						Extent            = $_.Extent
+						Extent            = $extent
 						RuleName          = 'Measure-NXTCustomMigration'
 						Severity          = [Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic.DiagnosticSeverity]::Error
 						RuleSuppressionID = 'PSADTCustomMigration'
@@ -180,7 +206,7 @@ function Measure-NXTCustomMigration {
 						$record.SuggestedCorrections = [System.Collections.ObjectModel.Collection[Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic.CorrectionExtent]]::new()
 						$null = $record.SuggestedCorrections.Add(
 							[Microsoft.Windows.PowerShell.ScriptAnalyzer.Generic.CorrectionExtent]::new(
-								$_.Extent,
+								$extent,
 								$replacementText,
 								$MyInvocation.MyCommand.Definition,
 								'Use the suggested correction to migrate to the new syntax.'
@@ -446,7 +472,7 @@ function Measure-NXTDeprecatedVariable {
 			RegSoftwarePath                                                        = $null
 			RegSoftwarePathx86                                                     = '$envRegistrySoftwareW3264'
 			System                                                                 = $null
-			Wow6432Node                                                            = '$envWow6432Node'
+			Wow6432Node                                                            = $null # $envWow6432Node does behave differently (not bound to apparch)
 			DeployApplicationPath                                                  = '$PSCommandPath'
 			AppDeployToolkitExtensionsPath                                         = $null
 			AppDeployToolkitConfigPath                                             = $null
@@ -1047,6 +1073,7 @@ function Measure-NXTDeprecatedFunction {
 			'Set-RegistryKey'                        = @{
 				NewFunction         = 'Set-ADTRegistryKey'
 				TransformParameters = @{
+					Key             = { "-LiteralPath $_" }
 					ContinueOnError = { if ($_ -eq '$true') { '-ErrorAction SilentlyContinue' } else { '-ErrorAction Stop' } }
 					SID             = {
 						# If this command is part of a script block and the old variable $userProfile.SID is used, then map to $_.SID
@@ -1058,10 +1085,14 @@ function Measure-NXTDeprecatedFunction {
 						}
 					}
 				}
+				AddParameters       = @{
+					Type = { if (-not $boundParameters.ContainsKey('Type')) { '-Type String' } }
+				}
 			}
 			'Remove-RegistryKey'                     = @{
 				NewFunction         = 'Remove-ADTRegistryKey'
 				TransformParameters = @{
+					Key             = { "-LiteralPath $_" }
 					ContinueOnError = { if ($_ -eq '$true') { '-ErrorAction SilentlyContinue' } else { '-ErrorAction Stop' } }
 					SID             = {
 						# If this command is part of a script block and the old variable $userProfile.SID is used, then map to $_.SID
@@ -1072,6 +1103,9 @@ function Measure-NXTDeprecatedFunction {
 							"-SID $_"
 						}
 					}
+				}
+				AddParameters       = @{
+					Type = { if (-not $boundParameters.ContainsKey('Type')) { '-Type String' } }
 				}
 			}
 			'Remove-FileFromUserProfiles'            = @{
@@ -1782,7 +1816,7 @@ function Measure-NXTDeprecatedFunction {
 					Create          = { if ($_ -eq '$true') { '-Force' } }
 				}
 				AddParameters       = @{
-					Create = { if (-not $boundParameters.ContainsKey('Create') -or $true -eq $boundParameters['Create'].Value.ConstantValue) { '-Force' } }
+					Create = { if (-not $boundParameters.ContainsKey('Create')) { '-Force' } }
 				}
 			}
 			'Set-NxtPackageArchitecture'             = @{
