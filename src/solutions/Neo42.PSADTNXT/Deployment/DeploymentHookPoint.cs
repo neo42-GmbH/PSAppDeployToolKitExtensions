@@ -7,6 +7,7 @@
 		CustomSoftMigrationBegin,
 		CustomSoftMigrationEnd,
 		CustomInstallAndReinstallAndSoftMigrationEnd,
+		CustomInstallAndReinstallPreCleanup,
 		CustomInstallAndReinstallPreInstallAndReinstall,
 		CustomReinstallPreUninstall,
 		CustomReinstallPostUninstallOnError,

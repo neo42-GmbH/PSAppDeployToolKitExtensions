@@ -39,7 +39,7 @@
 			foreach ($packageKey in $neo42PackageKeys) {
 				[System.String]$appPath = $packageKey.GetValue('AppPath', [System.String]::Empty)
 				[System.String]$packageVersion = $packageKey.GetValue('Version', [System.String]::Empty)
-				# If the package is configured to uninstall old packages, we will attempt to uninstall it using the uninstall string. If not, we will simply remove the package directory if it exists.
+				# If the package is configured to uninstall old packages, we will attempt to uninstall it using the uninstall string.
 				if ($ADTSession.NXT.Package.UninstallOld -and $packageVersion -ne $ADTSession.AppVersion) {
 					Write-ADTLogEntry -Message "Uninstalling old neo42 package [$($packageKey.Name)]."
 					[System.String[]]$uninstallStringParts = ConvertFrom-NXTCommandLine -InputObject ($packageKey.GetValue('UninstallString', [System.String]::Empty))
@@ -61,9 +61,17 @@
 					}
 					$ADTSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -WindowStyle Hidden -FilePath $uninstallBinary -ArgumentList $argumentString -ExitOnProcessFailure))
 				}
-				elseif ([System.IO.Directory]::Exists($appPath)) {
+
+				if ([System.IO.Directory]::Exists($appPath) -and
+					-not $ExecutionContext.SessionState.Module.ModuleBase.StartsWith($appPath, [System.StringComparison]::OrdinalIgnoreCase)
+				) {
 					Write-ADTLogEntry -Message "Removing old neo42 package directory [$appPath]."
-					[System.IO.Directory]::Delete($appPath, $true)
+					try {
+						[System.IO.Directory]::Delete($appPath, $true)
+					}
+					catch [System.IO.DirectoryNotFoundException] {
+						Write-ADTLogEntry -Severity Warning -Message 'It seems the directory was deleted prior to our deletion attempt.'
+					}
 				}
 
 				Write-ADTLogEntry -Message "Removing old neo42 package key [$($packageKey.Name)]."

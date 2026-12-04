@@ -133,36 +133,18 @@ namespace PSADTNXT.Shell
 		/// </summary>
 		/// <param name="key">The registry key to convert.</param>
 		/// <returns>The PowerShell provider path representing the key.</returns>
-		internal static string ToPSProviderPath(this RegistryKey key)
+		public static string ToPSProviderPath(this RegistryKey key)
 		{
-			var wow6432Node = key.View == RegistryView.Registry32 && Environment.Is64BitOperatingSystem;
 			var parts = key.Name.Split('\\').ToList();
-			var hive = key.GetHive();
 
-			// Insert the WOW6432Node if needed
-			if (wow6432Node && parts.Count > 1)
+			// Only HKLM\SOFTWARE is redirected for the 32-bit view. HKCU\SOFTWARE and HKU\<SID>\SOFTWARE are shared between both views.
+			if (key.View == RegistryView.Registry32 &&
+				Environment.Is64BitOperatingSystem &&
+				key.GetHive() == RegistryHive.LocalMachine &&
+				parts.Count > 1 &&
+				parts[1].Equals("SOFTWARE", StringComparison.OrdinalIgnoreCase))
 			{
-				switch (hive)
-				{
-					case RegistryHive.CurrentUser:
-					case RegistryHive.LocalMachine:
-						if (parts[1].Equals("SOFTWARE", StringComparison.OrdinalIgnoreCase))
-						{
-							parts.Insert(2, "WOW6432Node");
-						}
-						break;
-					case RegistryHive.Users:
-						if (parts.Count > 2 && parts[2].Equals("SOFTWARE", StringComparison.OrdinalIgnoreCase))
-						{
-							parts.Insert(3, "WOW6432Node");
-						}
-						break;
-					case RegistryHive.ClassesRoot:
-					case RegistryHive.PerformanceData:
-					case RegistryHive.CurrentConfig:
-					default:
-						break;
-				}
+				parts.Insert(2, "WOW6432Node");
 			}
 
 			return "Microsoft.PowerShell.Core\\Registry::" + string.Join("\\", parts);
