@@ -12,6 +12,6 @@
 
 		public string? UpgradeCode { get; set; }
 
-		public string? InstallerType { get; set; }
+		public InstallerType? InstallerType { get; set; }
 	}
 }
