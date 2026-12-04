@@ -133,39 +133,19 @@ namespace PSADTNXT.Shell
 		/// </summary>
 		/// <param name="key">The registry key to convert.</param>
 		/// <returns>The PowerShell provider path representing the key.</returns>
-		internal static string ToPSProviderPath(this RegistryKey key)
+		/// <remarks>
+		/// The path is the key the handle actually points to, as resolved by the kernel, so it is valid in the 64-bit view
+		/// (WOW6432Node is included where the key is redirected). Keys opened via HKEY_CURRENT_USER keep the HKEY_CURRENT_USER root.
+		/// Keys that cannot be resolved (e.g. remote keys) fall back to <see cref="RegistryKey.Name"/>.
+		/// </remarks>
+		public static string ToPSProviderPath(this RegistryKey key)
 		{
-			var wow6432Node = key.View == RegistryView.Registry32 && Environment.Is64BitOperatingSystem;
-			var parts = key.Name.Split('\\').ToList();
-			var hive = key.GetHive();
-
-			// Insert the WOW6432Node if needed
-			if (wow6432Node && parts.Count > 1)
+			if (!key.TryGetResolvedName(out var name))
 			{
-				switch (hive)
-				{
-					case RegistryHive.CurrentUser:
-					case RegistryHive.LocalMachine:
-						if (parts[1].Equals("SOFTWARE", StringComparison.OrdinalIgnoreCase))
-						{
-							parts.Insert(2, "WOW6432Node");
-						}
-						break;
-					case RegistryHive.Users:
-						if (parts.Count > 2 && parts[2].Equals("SOFTWARE", StringComparison.OrdinalIgnoreCase))
-						{
-							parts.Insert(3, "WOW6432Node");
-						}
-						break;
-					case RegistryHive.ClassesRoot:
-					case RegistryHive.PerformanceData:
-					case RegistryHive.CurrentConfig:
-					default:
-						break;
-				}
+				name = key.Name;
 			}
 
-			return "Microsoft.PowerShell.Core\\Registry::" + string.Join("\\", parts);
+			return "Microsoft.PowerShell.Core\\Registry::" + name;
 		}
 
 		/// <summary>
