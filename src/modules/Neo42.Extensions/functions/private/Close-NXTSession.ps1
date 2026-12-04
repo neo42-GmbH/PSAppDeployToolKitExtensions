@@ -33,9 +33,19 @@
 
 			# Make sure the package registry root never ends up without subkeys, as external tools might remove it otherwise
 			if ($adtSession.NXT.DeploymentType.IsMachinePart) {
-				[Microsoft.Win32.RegistryKey]$rootKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
-				$rootKey.CreateSubKey("$([System.IO.Path]::GetDirectoryName($adtSession.NXT.Package.RegistryKey))\PSAppDeployToolkit").Close()
-				$rootKey.Close()
+				try {
+					[Microsoft.Win32.RegistryKey]$rootKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+					[Microsoft.Win32.RegistryKey]$subKey = $rootKey.CreateSubKey("$([System.IO.Path]::GetDirectoryName($adtSession.NXT.Package.RegistryKey))\neo42APD")
+					if (-not $subKey.GetValue('CreationDate')) { $subKey.SetValue('CreationDate', (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), [Microsoft.Win32.RegistryValueKind]::String) }
+				}
+				catch {
+					# Best effort only, a failure here must not prevent the remaining close actions.
+					Write-ADTLogEntry -Message "Failed to ensure the package registry root marker key: $($_.Exception.Message)" -DebugMessage
+				}
+				finally {
+					if ($subKey) { $subKey.Close() }
+					if ($rootKey) { $rootKey.Close() }
+				}
 			}
 
 			# Don't run any actions. FastRetry indicates that the deployment has been deferred or should continue at a later time.
