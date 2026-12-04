@@ -67,22 +67,28 @@
 		foreach ($empirumMachineVersionKey in $empirumMachineVersionKeys) {
 			if ([Microsoft.Win32.RegistryKey]$empirumMachineSetupKey = $empirumMachineVersionKey.OpenSubKey('Setup')) {
 				if ($adtSession.NXT.Package.UninstallOld) {
-					Write-ADTLogEntry -Message "Uninstalling old Empirum package [$($empirumMachineVersionKey.Name)]."
-					[System.Collections.Generic.List[System.String]]$arguments = [System.Collections.Generic.List[System.String]]::new()
-					[System.String[]]$uninstallStringParts = ConvertFrom-NXTCommandLine -InputObject ($empirumMachineSetupKey.GetValue('UninstallString'))
-					if ($uninstallStringParts -and $uninstallStringParts.Count -gt 1) {
-						[System.String]$uninstallBinary = [PSADTNXT.Shell.NxtCommandLine]::SearchPath($uninstallStringParts[0], [System.EnvironmentVariableTarget]::Machine)
-						[System.Boolean]$machineSetup = [System.Byte]$empirumMachineSetupKey.GetValue('MachineSetup', 0)
-						[System.String]$logFilePath = [System.IO.Path]::Combine($adtSession.LogPath, "emp_old_uninstall_$($adtEnvironment.DeploymentTimestamp).log")
-
-						$arguments.AddRange([System.String[]]$uninstallStringParts[1..($uninstallStringParts.Length - 1)])
-						$arguments.AddRange(([System.String[]]@('/X8', '/S0', '/F', "/E+$logFilePath")))
-						if ($machineSetup) { $arguments.Add('/AW') }
-
-						$adtSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -FilePath $uninstallBinary -ArgumentList $arguments -ExitOnProcessFailure))
+					if (-not ([System.IO.FileInfo]$setupInf = $empirumMachineSetupKey.GetValue('SrcSetupInf')) -or -not $setupInf.Exists) {
+						Write-ADTLogEntry -Severity Warning -Message 'The linked [Setup.inf] for this package does not exist anymore. We cannot uninstall using [Empirum] based logic.'
 					}
 					else {
-						Write-ADTLogEntry -Severity Error -Message 'Cannot run uninstallation, as uninstall string is not valid.'
+						Write-ADTLogEntry -Message "Uninstalling old Empirum package [$($empirumMachineVersionKey.Name)]."
+
+						[System.Collections.Generic.List[System.String]]$arguments = [System.Collections.Generic.List[System.String]]::new()
+						[System.String[]]$uninstallStringParts = ConvertFrom-NXTCommandLine -InputObject ($empirumMachineSetupKey.GetValue('UninstallString'))
+						if ($uninstallStringParts -and $uninstallStringParts.Count -gt 1) {
+							[System.String]$uninstallBinary = [PSADTNXT.Shell.NxtCommandLine]::SearchPath($uninstallStringParts[0], [System.EnvironmentVariableTarget]::Machine)
+							[System.Boolean]$machineSetup = [System.Byte]$empirumMachineSetupKey.GetValue('MachineSetup', 0)
+							[System.String]$logFilePath = [System.IO.Path]::Combine($adtSession.LogPath, "emp_old_uninstall_$($adtEnvironment.DeploymentTimestamp).log")
+
+							$arguments.AddRange([System.String[]]$uninstallStringParts[1..($uninstallStringParts.Length - 1)])
+							$arguments.AddRange(([System.String[]]@('/X8', '/S0', '/F', "/E+$logFilePath")))
+							if ($machineSetup) { $arguments.Add('/AW') }
+
+							$adtSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -FilePath $uninstallBinary -ArgumentList $arguments -ExitOnProcessFailure))
+						}
+						else {
+							Write-ADTLogEntry -Severity Error -Message 'Cannot run uninstallation, as uninstall string is not valid.'
+						}
 					}
 				}
 
