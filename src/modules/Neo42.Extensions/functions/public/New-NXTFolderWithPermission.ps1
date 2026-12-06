@@ -35,7 +35,7 @@
 
 	Creates a new folder at 'C:\Temp\MyFolder' with full control permissions for 'DOMAIN\User1' and 'Administrators', write permissions for 'Everyone', and sets 'DOMAIN\User1' as the owner.
 	#>
-	[Alias('New-NxtFolderWithPermissions')]
+	[Alias('New-NXTFolderWithPermissions')]
 	[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleTypes', '', Justification = 'Type depends on PSEdition')]
 	[OutputType([System.IO.DirectoryInfo], [System.IO.DirectoryInfo[]])]
 	[CmdletBinding(DefaultParameterSetName = 'Path', SupportsShouldProcess)]
