@@ -21,6 +21,9 @@
 			if ($adtSession -isnot [PSADTNXT.Foundation.NxtDeploymentSession] -or -not $adtConfig.ContainsKey('NXT')) { return }
 			Write-ADTLogEntry -Message "Running [Neo42.Extensions] close actions for deployment status [$($adtSession.GetDeploymentStatus())]."
 
+			# Remove the temporary folders. This is done first, as later steps may return early (e.g. on FastRetry).
+			if ($adtSession.NXT.DeploymentType.IsMachinePart) { Remove-NXTTemporaryFolder }
+
 			# Restart apps that were closed during the deployment
 			if (-not $adtSession.NXT.DeploymentType.IsUninstall -and
 				$adtSession.GetDeploymentStatus() -eq [PSADT.Module.DeploymentStatus]::Complete -and

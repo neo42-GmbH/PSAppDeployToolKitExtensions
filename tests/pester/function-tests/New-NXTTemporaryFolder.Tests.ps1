@@ -4,12 +4,13 @@ Describe 'New-NXTTemporaryFolder' {
 	BeforeAll {
 		# Identities
 		[System.String]$sidUsers = 'S-1-5-32-545'
+		[System.String]$sidAdministrators = 'S-1-5-32-544'
 		[System.String]$sidSystem = 'S-1-5-18'
-		[System.String]$sidCurrentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
 		# Base path of the temporary folders and the state before the tests
-		[System.String]$basePath = [System.IO.Path]::Combine((Get-ADTEnvironmentTable).envTemp, 'n42Tmp')
+		[System.String]$basePath = [System.IO.Path]::Combine((Get-ADTEnvironmentTable).envSystemDrive + '\', 'n42Tmp')
 		[System.String[]]$preExistingItems = @(if ([System.IO.Directory]::Exists($basePath)) { [System.IO.Directory]::GetFileSystemEntries($basePath) })
+		[System.String]$skipReason = "the base path [$basePath] contains items which were not created by the tests"
 
 		# Removes all folders created by the tests
 		function Remove-TestFolder {
@@ -32,6 +33,20 @@ Describe 'New-NXTTemporaryFolder' {
 			}
 			return $max
 		}
+
+		# Returns the access rules of a folder as comparable strings
+		function Get-AccessRuleString([System.String]$Path, [System.Boolean]$Inherited) {
+			(Get-Acl -LiteralPath $Path).GetAccessRules(-not $Inherited, $Inherited, [System.Security.Principal.SecurityIdentifier]) | & {
+				process { "$($_.IdentityReference.Value)|$($_.FileSystemRights)|$($_.InheritanceFlags)|$($_.AccessControlType)" }
+			}
+		}
+
+		# The expected permissions of the base folder, which are inherited by the temporary folders
+		[System.String[]]$expectedRules = @(
+			"$sidSystem|FullControl|ContainerInherit, ObjectInherit|Allow"
+			"$sidAdministrators|FullControl|ContainerInherit, ObjectInherit|Allow"
+			"$sidUsers|ReadAndExecute, Synchronize|ContainerInherit, ObjectInherit|Allow"
+		)
 	}
 
 	AfterAll {
@@ -50,16 +65,14 @@ Describe 'New-NXTTemporaryFolder' {
 			[System.IO.Directory]::Exists($result.FullName) | Should -BeTrue
 		}
 
-		It 'Should create the folder in the base path' {
+		It 'Should create the folder in the base path on the system drive' {
 			[System.IO.DirectoryInfo]$result = New-NXTTemporaryFolder
+			$basePath | Should -BeLike "$([System.Environment]::GetEnvironmentVariable('SystemDrive'))\n42Tmp"
 			$result.Parent.FullName | Should -Be ([System.IO.DirectoryInfo]::new($basePath).FullName)
 		}
 
 		It 'Should create the base path if missing' {
-			if ($preExistingItems.Count -gt 0) {
-				Set-ItResult -Skipped -Because "the base path [$basePath] contains items which were not created by the tests"
-				return
-			}
+			if ($preExistingItems.Count -gt 0) { Set-ItResult -Skipped -Because $skipReason; return }
 			Remove-TestFolder
 			[System.IO.Directory]::Exists($basePath) | Should -BeFalse
 			[System.IO.DirectoryInfo]$result = New-NXTTemporaryFolder
@@ -91,6 +104,37 @@ Describe 'New-NXTTemporaryFolder' {
 		}
 	}
 
+	Context 'When checking the base folder' {
+		BeforeAll {
+			$null = New-NXTTemporaryFolder
+		}
+
+		AfterAll {
+			Remove-TestFolder
+		}
+
+		It 'Should hide the base folder' {
+			[System.IO.DirectoryInfo]::new($basePath).Attributes.HasFlag([System.IO.FileAttributes]::Hidden) | Should -BeTrue
+		}
+
+		It 'Should set the administrators as owner' {
+			(Get-Acl -LiteralPath $basePath).GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -Be $sidAdministrators
+		}
+
+		It 'Should set the predefined protected permissions' {
+			(Get-Acl -LiteralPath $basePath).AreAccessRulesProtected | Should -BeTrue
+			Get-AccessRuleString -Path $basePath -Inherited $false | Sort-Object | Should -Be ($expectedRules | Sort-Object)
+		}
+
+		It 'Should reset the permissions of an existing base folder' {
+			[System.Security.AccessControl.DirectorySecurity]$acl = Get-Acl -LiteralPath $basePath
+			$acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new([System.Security.Principal.SecurityIdentifier]::new($sidUsers), 'Modify', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+			Set-Acl -LiteralPath $basePath -AclObject $acl
+			$null = New-NXTTemporaryFolder
+			Get-AccessRuleString -Path $basePath -Inherited $false | Sort-Object | Should -Be ($expectedRules | Sort-Object)
+		}
+	}
+
 	Context 'When checking the permissions of the temporary folder' {
 		BeforeAll {
 			[System.IO.DirectoryInfo]$folder = New-NXTTemporaryFolder
@@ -100,22 +144,33 @@ Describe 'New-NXTTemporaryFolder' {
 			Remove-TestFolder
 		}
 
-		It 'Should set the current user as owner' {
-			(Get-Acl -LiteralPath $folder.FullName).GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -Be $sidCurrentUser
+		It 'Should inherit the permissions of the base folder' {
+			(Get-Acl -LiteralPath $folder.FullName).AreAccessRulesProtected | Should -BeFalse
+			Get-AccessRuleString -Path $folder.FullName -Inherited $true | Sort-Object | Should -Be ($expectedRules | Sort-Object)
 		}
 
-		It 'Should set the predefined permissions' {
-			Test-NXTFolderPermission -Path $folder.FullName -FullControl $sidCurrentUser, $sidSystem -ReadAndExecute $sidUsers | Should -BeTrue
+		It 'Should not set explicit permissions' {
+			Get-AccessRuleString -Path $folder.FullName -Inherited $false | Should -BeNullOrEmpty
+		}
+	}
+
+	Context 'When removing the temporary folders' {
+		AfterEach {
+			Remove-TestFolder
 		}
 
-		It 'Should not grant more than read and execute permissions to users' {
-			Test-NXTFolderPermission -Path $folder.FullName -Write $sidUsers | Should -BeFalse
+		It 'Should remove the base folder including all temporary folders' {
+			if ($preExistingItems.Count -gt 0) { Set-ItResult -Skipped -Because $skipReason; return }
+			$null = New-NXTTemporaryFolder
+			$null = New-NXTTemporaryFolder
+			InModuleScope -ModuleName 'PSAppDeployToolkit.Neo42.Extensions' -ScriptBlock { Remove-NXTTemporaryFolder }
+			[System.IO.Directory]::Exists($basePath) | Should -BeFalse
 		}
 
-		It 'Should protect the permissions' {
-			[System.Security.AccessControl.DirectorySecurity]$acl = Get-Acl -LiteralPath $folder.FullName
-			$acl.AreAccessRulesProtected | Should -BeTrue
-			$acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object -Unique | Should -Be (@($sidCurrentUser, $sidSystem, $sidUsers) | Sort-Object -Unique)
+		It 'Should not fail if the base folder does not exist' {
+			if ($preExistingItems.Count -gt 0) { Set-ItResult -Skipped -Because $skipReason; return }
+			Remove-TestFolder
+			{ InModuleScope -ModuleName 'PSAppDeployToolkit.Neo42.Extensions' -ScriptBlock { Remove-NXTTemporaryFolder } } | Should -Not -Throw
 		}
 	}
 

@@ -343,6 +343,12 @@ Describe 'New-NXTFolderWithPermission' {
 			New-NXTFolderWithPermission -Path $folderPath -FullControl $sidCurrentUser
 			[System.IO.DirectoryInfo]::new($folderPath).Attributes.HasFlag([System.IO.FileAttributes]::Hidden) | Should -BeFalse
 		}
+
+		It 'Should apply permissions to an existing hidden folder with Force' {
+			New-NXTFolderWithPermission -Path $folderPath -FullControl $sidCurrentUser -Hide
+			{ New-NXTFolderWithPermission -Path $folderPath -FullControl $sidCurrentUser, $sidAdministrators -Hide -Force -WarningAction SilentlyContinue } | Should -Not -Throw
+			Test-NXTFolderPermission -Path $folderPath -FullControl $sidCurrentUser, $sidAdministrators | Should -BeTrue
+		}
 	}
 
 	Context 'When using WhatIf' {

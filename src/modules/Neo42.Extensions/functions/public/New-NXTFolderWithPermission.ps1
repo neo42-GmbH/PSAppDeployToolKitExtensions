@@ -103,7 +103,7 @@
 				}
 			}
 
-			foreach ($directory in (Resolve-NXTPath -LiteralPath $Path -IncludeNonExistent -ProviderName 'FileSystem' -AsProviderPath -PathType 'Container')) {
+			foreach ($directory in (Resolve-NXTPath -LiteralPath $Path -IncludeNonExistent -Force -ProviderName 'FileSystem' -AsProviderPath -PathType 'Container')) {
 				Write-ADTLogEntry -Message "Creating folder [$directory] with defined permissions."
 				[System.IO.DirectoryInfo]$directory = [System.IO.DirectoryInfo]::new($directory)
 				if ($PSCmdlet.ShouldProcess($directory, 'Create folder with permissions')) {

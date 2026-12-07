@@ -1,15 +1,16 @@
 ﻿function New-NXTTemporaryFolder {
 	<#
 	.SYNOPSIS
-	Creates and configures a new temporary folder.
+	Creates a new temporary folder.
 	.DESCRIPTION
-	This function generates a new temporary folder in a specified or default root path, ensuring the folder has specific security permissions set.
-	If the provided root path doesn't exist or has incorrect permissions, it will be recreated accordingly.
-	The function ensures unique naming for the temporary folder and outputs its path upon successful creation.
+	Creates a new numbered temporary folder in the hidden base folder [SystemDrive\n42Tmp]. The temporary folder inherits the permissions of the base folder.
+	The permissions of the base folder are applied on every call, so a base folder created by someone else can not be used to tamper with the content.
+	The base folder including all temporary folders is removed when the deployment session is closed.
+	Requires an active neo42 deployment session for a machine part. User parts are not supported.
 	.OUTPUTS
 	System.IO.DirectoryInfo - The created temporary folder.
 	.EXAMPLE
-	New-NxtTemporaryFolder
+	New-NXTTemporaryFolder
 
 	Will create a new folder.
 	#>
@@ -19,23 +20,28 @@
 	param ()
 	begin {
 		Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-		[System.Collections.Generic.IReadOnlyDictionary[System.String, System.Object]]$adtEnvironment = Get-ADTEnvironmentTable
 	}
 	process {
 		try {
-			[System.IO.DirectoryInfo]$pathBase = [System.IO.Path]::Combine($adtEnvironment.envTemp, 'n42Tmp')
-			[System.Security.Principal.SecurityIdentifier]$ownerSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-			[System.Collections.Hashtable]$newFolderSplat = @{
-				FullControl       = @($ownerSid, [System.Security.Principal.WellKnownSidType]::LocalSystemSid)
-				ReadAndExecute    = [System.Security.Principal.WellKnownSidType]::BuiltinUsersSid
-				Owner             = $ownerSid
-				InformationAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
+			# The base folder is removed on close of a machine part session, see Close-NXTSession.
+			if (-not (Test-ADTSessionActive) -or
+				($adtSession = Get-ADTSession) -isnot [PSADTNXT.Foundation.NxtDeploymentSession] -or
+				-not $adtSession.NXT.DeploymentType.IsMachinePart
+			) {
+				[System.Collections.Hashtable]$errorParams = @{
+					Exception         = [System.InvalidOperationException]::new('Temporary folders can only be created in the machine part of an active neo42 deployment session.')
+					Category          = [System.Management.Automation.ErrorCategory]::InvalidOperation
+					ErrorId           = 'NoNxtMachinePartSession'
+					RecommendedAction = 'Only call this function in the machine part of a neo42 deployment.'
+				}
+				throw (New-ADTErrorRecord @errorParams)
 			}
 
-			if (-not $pathBase.Exists) {
-				Write-ADTLogEntry -Message "Base path for temporary folder [$($pathBase.FullName)] does not exist. Creating folder with predefined permissions."
-				$null = New-NXTFolderWithPermission @newFolderSplat -Path $pathBase -Force
-			}
+			[System.IO.DirectoryInfo]$pathBase = [System.IO.Path]::Combine((Get-ADTEnvironmentTable).envSystemDrive + '\', 'n42Tmp')
+			Write-ADTLogEntry -Message "Ensuring predefined permissions on base folder [$($pathBase.FullName)]."
+			$null = New-NXTFolderWithPermission -Path $pathBase.FullName -Force -Hide -InformationAction SilentlyContinue -WarningAction SilentlyContinue `
+				-Owner ([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid) `
+				-FullControl @([System.Security.Principal.WellKnownSidType]::LocalSystemSid, [System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid) `
 
 			[System.UInt32]$folderNumber = $pathBase.EnumerateDirectories() | & {
 				begin { [System.UInt32]$max = 0; [System.UInt32]$refStore = 0 }
@@ -43,15 +49,15 @@
 				end { $max + 1 }
 			}
 
-			Write-ADTLogEntry -Message "Creating temporary folder [$([System.IO.Path]::Combine($pathBase, $folderNumber))] with predefined permissions."
-			New-NXTFolderWithPermission @newFolderSplat -Path ([System.IO.Path]::Combine($pathBase, $folderNumber)) -Force -PassThru
+			[System.String]$tempPath = [System.IO.Path]::Combine($pathBase.FullName, $folderNumber)
+			Write-ADTLogEntry -Message "Creating temporary folder [$tempPath]."
+			New-NXTFolderWithPermission -Path $tempPath -Inherit -PassThru -InformationAction SilentlyContinue
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
 		}
 	}
 	end {
-		Add-ADTModuleCallback -HookPoint PreClose -Callback $script:CommandTable.'Remove-NXTTemporaryFolder'
 		Complete-ADTFunction -Cmdlet $PSCmdlet
 	}
 }
