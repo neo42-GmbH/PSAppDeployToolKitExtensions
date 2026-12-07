@@ -41,7 +41,7 @@
 			Write-ADTLogEntry -Message "Ensuring predefined permissions on base folder [$($pathBase.FullName)]."
 			$null = New-NXTFolderWithPermission -Path $pathBase.FullName -Force -Hide -InformationAction SilentlyContinue -WarningAction SilentlyContinue `
 				-Owner ([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid) `
-				-FullControl @([System.Security.Principal.WellKnownSidType]::LocalSystemSid, [System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid) `
+				-FullControl @([System.Security.Principal.WellKnownSidType]::LocalSystemSid, [System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid)
 
 			[System.UInt32]$folderNumber = $pathBase.EnumerateDirectories() | & {
 				begin { [System.UInt32]$max = 0; [System.UInt32]$refStore = 0 }

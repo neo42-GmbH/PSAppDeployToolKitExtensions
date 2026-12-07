@@ -41,11 +41,10 @@ Describe 'New-NXTTemporaryFolder' {
 			}
 		}
 
-		# The expected permissions of the base folder, which are inherited by the temporary folders
+		# The expected permissions of the base folder, which are inherited by the temporary folders. Users must not have any access.
 		[System.String[]]$expectedRules = @(
 			"$sidSystem|FullControl|ContainerInherit, ObjectInherit|Allow"
 			"$sidAdministrators|FullControl|ContainerInherit, ObjectInherit|Allow"
-			"$sidUsers|ReadAndExecute, Synchronize|ContainerInherit, ObjectInherit|Allow"
 		)
 	}
 
