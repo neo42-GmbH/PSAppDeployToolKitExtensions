@@ -27,6 +27,11 @@
 			$ADTSession.NXT.ClosedProcesses | & {
 				process {
 					try {
+						if (-not [System.IO.File]::Exists($_.FilePath)) {
+							Write-ADTLogEntry -Severity Warning -Message "The previously closed process [$($_.FilePath)] does no longer exist. Skipping re-open."
+							return
+						}
+
 						[System.Collections.Hashtable]$startParams = @{
 							FilePath = $_.FilePath
 							Username = $_.Username
