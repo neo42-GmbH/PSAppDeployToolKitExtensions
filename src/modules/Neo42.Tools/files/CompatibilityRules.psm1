@@ -155,6 +155,22 @@ function Measure-NXTCustomMigration {
 				}
 				Replacement = '$($adtSession.NXT.Detection.Application | Select-Object -ExpandProperty DisplayVersion)'
 			}
+			@{ # Migrate known members of $ResultToCheck; the variable itself is flagged by Measure-NXTDeprecatedVariable
+				Filter      = {
+					$args[0].GetType() -eq [System.Management.Automation.Language.MemberExpressionAst] -and
+					$args[0].Member -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+					$args[0].Member.Value -in 'ApplicationExitCode', 'MainExitCode', 'Success' -and
+					$args[0].Expression -is [System.Management.Automation.Language.VariableExpressionAst] -and
+					$args[0].Expression.VariablePath.UserPath.Split(':')[-1] -eq 'ResultToCheck'
+				}
+				Replacement = {
+					switch ($_.Member.Value) {
+						'ApplicationExitCode' { '$adtSession.NXT.ProcessResults[-1].ExitCode' }
+						'MainExitCode' { '$adtSession.GetExitCode()' }
+						'Success' { '$($adtSession.GetDeploymentStatus() -ne ''Error'')' }
+					}
+				}
+			}
 		)
 	}
 	process {
@@ -481,7 +497,7 @@ function Measure-NXTDeprecatedVariable {
 			Neo42PackageConfigValidationPath                                       = $null
 			SetupCfgPath                                                           = $null
 			CustomSetupCfgPath                                                     = $null
-			ResultToCheck                                                          = '$adtSession.NXT.ProcessResults[-1]'
+			ResultToCheck                                                          = $null
 			#endregion neo42 Extension variables
 		}
 	}
