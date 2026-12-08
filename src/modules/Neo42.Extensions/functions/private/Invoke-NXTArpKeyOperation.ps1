@@ -4,6 +4,7 @@
 	Post deployment tasks for NXT deployment sessions.
 	#>
 	[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Purge', Justification = 'Parameter is used in script block.')]
+	[CmdletBinding()]
 	param (
 		[ValidateNotNull()]
 		[PSADTNXT.Foundation.NxtDeploymentSession]
@@ -39,16 +40,13 @@
 				process {
 					Get-NXTApplication -Criteria $_ | & {
 						process {
-							if ([Microsoft.Win32.RegistryKey]$key = [PSADTNXT.Shell.NxtPowerShell]::ToRegistryKeyFromPSProviderPath($_.PSPath, $true)) {
-								if ($Purge) {
-									Write-ADTLogEntry -Message "Unhiding [$_]."
-									$key.DeleteValue('SystemComponent', $false)
-								}
-								else {
-									Write-ADTLogEntry -Message "Hiding [$_]."
-									$key.SetValue('SystemComponent', 1, [Microsoft.Win32.RegistryValueKind]::DWord)
-								}
-								$key.Close()
+							if ($Purge) {
+								Write-ADTLogEntry -Message "Unhiding [$_]."
+								[PSADTNXT.Extensions.NxtPsadtExtensions]::Unhide($_)
+							}
+							else {
+								Write-ADTLogEntry -Message "Hiding [$_]."
+								[PSADTNXT.Extensions.NxtPsadtExtensions]::Hide($_, $ADTSession.NXT.Package.RegistryKey)
 							}
 						}
 					}

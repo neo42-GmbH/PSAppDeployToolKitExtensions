@@ -58,6 +58,12 @@ It is used to define custom types and their members for PowerShell objects.
 				</GetScriptBlock>
 			</ScriptProperty>
 			<ScriptProperty>
+				<Name>HiddenByPackage</Name>
+				<GetScriptBlock>
+					[PSADTNXT.Extensions.NxtPsadtExtensions]::IsHiddenByPackage($this)
+				</GetScriptBlock>
+			</ScriptProperty>
+			<ScriptProperty>
 				<Name>Store</Name>
 				<GetScriptBlock>
 					[PSADTNXT.Extensions.NxtPsadtExtensions]::GetApplicationStore($this)

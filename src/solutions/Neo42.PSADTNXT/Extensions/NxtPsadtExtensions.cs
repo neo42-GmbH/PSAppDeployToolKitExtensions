@@ -19,6 +19,11 @@ namespace PSADTNXT.Extensions
 
 		private const string PROVISIONED_PACKAGE_SUBKEY = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications";
 
+		/// <summary>
+		/// The name of the registry value that marks an uninstall key as hidden by a package.
+		/// </summary>
+		public const string HIDDEN_BY_PACKAGE_VALUE = "neoHiddenByPackage";
+
 		private static readonly ReadOnlyDictionary<string, object?> _emptyRawValues = new(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase));
 
 		/// <summary>
@@ -209,12 +214,23 @@ namespace PSADTNXT.Extensions
 
 		public static void Hide(this InstalledApplication application)
 		{
+			application.Hide(null);
+		}
+
+		/// <summary>
+		/// Hides the application by setting SystemComponent and marks the key as hidden by a package.
+		/// </summary>
+		/// <param name="application">The application to hide.</param>
+		/// <param name="packageReference">The registry key reference of the package hiding the application. Defaults to "1".</param>
+		public static void Hide(this InstalledApplication application, string? packageReference)
+		{
 			if (!application.IsArp())
 			{
 				return;
 			}
 			using var key = NxtPowerShell.ToRegistryKeyFromPSProviderPath(application.PSPath, true);
 			key?.SetValue("SystemComponent", 1, RegistryValueKind.DWord);
+			key?.SetValue(HIDDEN_BY_PACKAGE_VALUE, string.IsNullOrWhiteSpace(packageReference) ? "1" : packageReference, RegistryValueKind.String);
 		}
 
 		public static void Unhide(this InstalledApplication application)
@@ -225,6 +241,15 @@ namespace PSADTNXT.Extensions
 			}
 			using var key = NxtPowerShell.ToRegistryKeyFromPSProviderPath(application.PSPath, true);
 			key?.DeleteValue("SystemComponent", false);
+			key?.DeleteValue(HIDDEN_BY_PACKAGE_VALUE, false);
+		}
+
+		/// <summary>
+		/// Gets whether the application was hidden by a package, i.e. the uninstall key carries the <see cref="HIDDEN_BY_PACKAGE_VALUE"/> marker.
+		/// </summary>
+		public static bool IsHiddenByPackage(this InstalledApplication application)
+		{
+			return application.GetRawValue(HIDDEN_BY_PACKAGE_VALUE) is not null;
 		}
 
 		/// <summary>
