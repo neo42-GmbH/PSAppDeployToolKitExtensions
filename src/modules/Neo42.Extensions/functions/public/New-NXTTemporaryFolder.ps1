@@ -34,7 +34,7 @@
 
 			if (-not $pathBase.Exists) {
 				Write-ADTLogEntry -Message "Base path for temporary folder [$($pathBase.FullName)] does not exist. Creating folder with predefined permissions."
-				$null = New-NXTFolderWithPermission @newFolderSplat -Path $pathBase -Force
+				$null = New-NXTFolderWithPermission @newFolderSplat -Path $pathBase.FullName -Force
 			}
 
 			[System.UInt32]$folderNumber = $pathBase.EnumerateDirectories() | & {
@@ -43,8 +43,9 @@
 				end { $max + 1 }
 			}
 
-			Write-ADTLogEntry -Message "Creating temporary folder [$([System.IO.Path]::Combine($pathBase, $folderNumber))] with predefined permissions."
-			New-NXTFolderWithPermission @newFolderSplat -Path ([System.IO.Path]::Combine($pathBase, $folderNumber)) -Force -PassThru
+			[System.String]$tempFolderPath = [System.IO.Path]::Combine($pathBase.FullName, $folderNumber)
+			Write-ADTLogEntry -Message "Creating temporary folder [$tempFolderPath] with predefined permissions."
+			New-NXTFolderWithPermission @newFolderSplat -Path $tempFolderPath -Force -PassThru
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
