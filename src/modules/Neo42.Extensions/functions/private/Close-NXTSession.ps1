@@ -64,6 +64,12 @@
 			# Register the package state here in order to cache normal exits
 			if ($adtSession.NXT.DeploymentType.IsMachinePart) { Register-NXTPackage -ADTSession $adtSession }
 
+			# Deployment UIs are only shown by the machine part, as user parts would otherwise duplicate them
+			if ($adtSession.NXT.DeploymentType.IsUserPart) {
+				Write-ADTLogEntry -Message 'Skipping deployment UIs for the user part, as they are handled by the machine part.' -DebugMessage
+				return
+			}
+
 			# Only explicitly show the progress balloon it will not be shown by Close-ADTInstallationProgress anyway
 			if ($adtSession.NXT.SetupCfg['Options']['ShowProgress'] -ne '1' -and
 				$adtSession.NXT.SetupCfg['Options']['ShowBalloonNotifications'] -in @('1', '2')
