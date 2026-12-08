@@ -71,7 +71,8 @@
 			}
 
 			# Only explicitly show the progress balloon it will not be shown by Close-ADTInstallationProgress anyway
-			if ($adtSession.NXT.SetupCfg['Options']['ShowProgress'] -ne '1' -and
+			if (-not $adtSession.NXT.SoftMigration.Result -and
+				$adtSession.NXT.SetupCfg['Options']['ShowProgress'] -ne '1' -and
 				$adtSession.NXT.SetupCfg['Options']['ShowBalloonNotifications'] -in @('1', '2')
 			) {
 				[System.Windows.Forms.ToolTipIcon]$icon = switch ($adtSession.GetDeploymentStatus()) {
