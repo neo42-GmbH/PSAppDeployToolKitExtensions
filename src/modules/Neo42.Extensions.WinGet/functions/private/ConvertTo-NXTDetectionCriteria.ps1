@@ -28,8 +28,11 @@
 	}
 	process {
 		try {
-			[System.Collections.Hashtable]$criteria = @{
-				Store = ConvertTo-NXTApplicationStore -DeploymentMethod $adtSession.NXT.Install.Method -Architecture $adtSession.AppArch
+			[System.Collections.Hashtable]$criteria = @{}
+
+			$criteria['Store'] = switch ($adtSession.NXT.Install.Method) {
+				([PSADTNXT.Deployment.DeploymentMethod]::AppX) { [PSADTNXT.Application.ApplicationStore]::AppX }
+				default { [PSADTNXT.Application.ApplicationStore]::ARP }
 			}
 
 			[System.Collections.Generic.List[System.String]]$filters = [System.Collections.Generic.List[System.String]]::new()
