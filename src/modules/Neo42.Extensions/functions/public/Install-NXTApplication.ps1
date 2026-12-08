@@ -187,7 +187,7 @@
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::Burn) {
 					$NoCache = $true
-					$startSplat['ArgumentList'] = '/install ' + $startSplat['ArgumentList'] + ' /log "' + $logFile.FullName + '"'
+					$startSplat['ArgumentList'] = $startSplat['ArgumentList'] + ' /log "' + $logFile.FullName + '"'
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::Setup) {
 					$NoCache = $true
