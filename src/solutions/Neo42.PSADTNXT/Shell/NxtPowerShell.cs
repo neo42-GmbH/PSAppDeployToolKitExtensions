@@ -133,21 +133,19 @@ namespace PSADTNXT.Shell
 		/// </summary>
 		/// <param name="key">The registry key to convert.</param>
 		/// <returns>The PowerShell provider path representing the key.</returns>
+		/// <remarks>
+		/// The path is the key the handle actually points to, as resolved by the kernel, so it is valid in the 64-bit view
+		/// (WOW6432Node is included where the key is redirected). Keys opened via HKEY_CURRENT_USER keep the HKEY_CURRENT_USER root.
+		/// Keys that cannot be resolved (e.g. remote keys) fall back to <see cref="RegistryKey.Name"/>.
+		/// </remarks>
 		public static string ToPSProviderPath(this RegistryKey key)
 		{
-			var parts = key.Name.Split('\\').ToList();
-
-			// Only HKLM\SOFTWARE is redirected for the 32-bit view. HKCU\SOFTWARE and HKU\<SID>\SOFTWARE are shared between both views.
-			if (key.View == RegistryView.Registry32 &&
-				Environment.Is64BitOperatingSystem &&
-				key.GetHive() == RegistryHive.LocalMachine &&
-				parts.Count > 1 &&
-				parts[1].Equals("SOFTWARE", StringComparison.OrdinalIgnoreCase))
+			if (!key.TryGetResolvedName(out var name))
 			{
-				parts.Insert(2, "WOW6432Node");
+				name = key.Name;
 			}
 
-			return "Microsoft.PowerShell.Core\\Registry::" + string.Join("\\", parts);
+			return "Microsoft.PowerShell.Core\\Registry::" + name;
 		}
 
 		/// <summary>
