@@ -462,7 +462,7 @@
 		}
 
 		if (-not $ADTSession.NXT.DeploymentType.IsUserPart) {
-			if ( -and $ADTSession.NXT.SetupCfg['Options']['ShowProgress'] -eq '1') {
+			if ($ADTSession.NXT.SetupCfg['Options']['ShowProgress'] -eq '1') {
 				Show-ADTInstallationProgress -NotTopMost:($ADTSession.NXT.SetupCfg['AskKillProcesses']['TopMostWindow'] -ne '2') -AllowMove
 			}
 			elseif (-not $NoBalloonTip -and $ADTSession.NXT.SetupCfg['Options']['ShowBalloonNotifications'] -in @('1', '2')) {
