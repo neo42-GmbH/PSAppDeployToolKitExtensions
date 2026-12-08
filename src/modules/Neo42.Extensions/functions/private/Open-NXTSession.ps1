@@ -70,7 +70,7 @@
 			# Remove user environment variables if not a user deployment
 			if ($adtSession.NXT.DeploymentType.IsMachinePart) { Clear-NXTUserEnvironmentVariable }
 
-			# Apply config overrides from setup config to the toolkit config. Notifications are only shown by the machine part to prevent duplicates.
+			# Apply config overrides from setup config to the toolkit config.
 			if ($adtSession.NXT.SetupCfg['Options']['ShowBalloonNotifications'] -eq '1') {
 				$adtConfig['UI']['BalloonNotifications'] = $true
 			}
