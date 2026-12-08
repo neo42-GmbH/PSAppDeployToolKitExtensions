@@ -2,7 +2,9 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using PSADTNXT.Interop;
 
 namespace PSADTNXT.Extensions
 {
@@ -166,6 +168,101 @@ namespace PSADTNXT.Extensions
 				"HKEY_USERS" or "HKU" => RegistryHive.Users,
 				_ => throw new ArgumentException("The registry key does not have a valid hive.", nameof(keyName)),
 			};
+		}
+
+		/// <summary>
+		/// Gets the name of the registry key the handle actually points to, as resolved by the kernel.
+		/// </summary>
+		/// <param name="key">The registry key whose resolved name is to be retrieved.</param>
+		/// <param name="name">The resolved name, starting with HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER or HKEY_USERS.</param>
+		/// <returns>True if the name could be resolved; otherwise, false.</returns>
+		/// <remarks>
+		/// Unlike <see cref="RegistryKey.Name"/>, the resolved name reflects WOW64 redirection (e.g. WOW6432Node),
+		/// shared keys, and the backing key of merged views like HKEY_CLASSES_ROOT.
+		/// Keys opened via HKEY_CURRENT_USER keep the HKEY_CURRENT_USER root; their class keys (HKEY_USERS\&lt;SID&gt;_Classes)
+		/// are returned as HKEY_CURRENT_USER\Software\Classes. Keys of other hives that resolve into the current user's hive keep the HKEY_USERS root.
+		/// Fails for keys without a kernel object behind them, like remote keys or HKEY_PERFORMANCE_DATA.
+		/// </remarks>
+		internal static bool TryGetResolvedName(this RegistryKey key, out string name)
+		{
+			name = string.Empty;
+			if (!key.TryGetKernelName(out var kernelName))
+			{
+				return false;
+			}
+
+			// Resolve the root of HKEY_CURRENT_USER instead of guessing the SID, as it is what the handle was opened from.
+			string? currentUserRoot = null;
+			if (key.Name.StartsWith("HKEY_CURRENT_USER", StringComparison.OrdinalIgnoreCase))
+			{
+				using var currentUserKey = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, key.View);
+				if (currentUserKey.TryGetKernelName(out var currentUserKernelName))
+				{
+					currentUserRoot = currentUserKernelName;
+				}
+			}
+
+			return (currentUserRoot != null && TryReplaceRoot(kernelName, currentUserRoot + "_Classes", @"HKEY_CURRENT_USER\Software\Classes", out name)) ||
+				(currentUserRoot != null && TryReplaceRoot(kernelName, currentUserRoot, "HKEY_CURRENT_USER", out name)) ||
+				TryReplaceRoot(kernelName, @"\REGISTRY\MACHINE", "HKEY_LOCAL_MACHINE", out name) ||
+				TryReplaceRoot(kernelName, @"\REGISTRY\USER", "HKEY_USERS", out name);
+		}
+
+		/// <summary>
+		/// Gets the name of the registry key the handle actually points to, as reported by the kernel (e.g. \REGISTRY\MACHINE\SOFTWARE).
+		/// </summary>
+		private static bool TryGetKernelName(this RegistryKey key, out string name)
+		{
+			name = string.Empty;
+			try
+			{
+				var length = 512;
+				while (true)
+				{
+					var buffer = Marshal.AllocHGlobal(length);
+					try
+					{
+						var status = Ntdll.NtQueryKey(key.Handle, KEY_INFORMATION_CLASS.KeyNameInformation, buffer, length, out var resultLength);
+						if ((status == Ntdll.STATUS_BUFFER_OVERFLOW || status == Ntdll.STATUS_BUFFER_TOO_SMALL) && resultLength > length)
+						{
+							length = resultLength;
+							continue;
+						}
+						if (status != Ntdll.STATUS_SUCCESS)
+						{
+							return false;
+						}
+
+						// KEY_NAME_INFORMATION: ULONG NameLength (in bytes), followed by the name (not null terminated).
+						name = Marshal.PtrToStringUni(IntPtr.Add(buffer, sizeof(int)), Marshal.ReadInt32(buffer) / sizeof(char));
+						return true;
+					}
+					finally
+					{
+						Marshal.FreeHGlobal(buffer);
+					}
+				}
+			}
+			catch
+			{
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Replaces the root of a registry path, if the path is the root itself or a subkey of it.
+		/// </summary>
+		private static bool TryReplaceRoot(string path, string root, string replacement, out string result)
+		{
+			if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
+				(path.Length == root.Length || path[root.Length] == '\\'))
+			{
+				result = replacement + path.Remove(0, root.Length);
+				return true;
+			}
+
+			result = string.Empty;
+			return false;
 		}
 
 		/// <summary>
