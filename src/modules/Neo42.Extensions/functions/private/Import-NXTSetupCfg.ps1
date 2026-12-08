@@ -3,7 +3,7 @@
 	.SYNOPSIS
 	Imports the setup configuration.
 	.DESCRIPTION
-	Loads the module default Setup.cfg and merges the provided files on top of it.
+	Loads the module Setup.default.cfg and merges the provided files on top of it.
 	Afterwards the [SetupCfg] configuration callbacks are invoked, the toolkit overrides are applied and the result is validated.
 	#>
 	[OutputType([PSADTNXT.Configuration.NxtIniDocument])]
@@ -30,7 +30,7 @@
 	}
 	process {
 		try {
-			[PSADTNXT.Configuration.NxtIniDocument]$setupCfgObj = Import-NXTIniFile -LiteralPath ([System.IO.Path]::Combine($MyInvocation.MyCommand.Module.ModuleBase, 'Setup.cfg')) -AsIniDocument
+			[PSADTNXT.Configuration.NxtIniDocument]$setupCfgObj = Import-NXTIniFile -LiteralPath ([System.IO.Path]::Combine($MyInvocation.MyCommand.Module.ModuleBase, 'Setup.default.cfg')) -AsIniDocument
 			if ($Path) {
 				$Path | & { process { $setupCfgObj.Merge((Import-NXTIniFile -LiteralPath $_.FullName -AsIniDocument), $true) } }
 			}
