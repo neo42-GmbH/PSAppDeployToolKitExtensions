@@ -24,7 +24,7 @@
 				[Microsoft.Win32.RegistryKey]$uninstallRoot = $baseKey.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
 				$uninstallRoot.GetSubKeyNames() | & {
 					process {
-						[Microsoft.Win32.RegistryKey]$uninstallKey = $uninstallRoot.OpenSubKey($_)
+						if (-not ([Microsoft.Win32.RegistryKey]$uninstallKey = $uninstallRoot.OpenSubKey($_))) { return }
 						[System.String]$machineKeyName = $uninstallKey.GetValue('MachineKeyName')
 						if ($machineKeyName -like $keyRef -and
 							$machineKeyName -notlike "*\$($adtSession.AppVersion)" -and
@@ -35,6 +35,7 @@
 							}
 							return $uninstallKey
 						}
+						$uninstallKey.Close()
 					}
 				}
 				$uninstallRoot.Close()
@@ -48,12 +49,17 @@
 					[Microsoft.Win32.RegistryView]::Registry64 # Is always the highest registry available.
 				).OpenSubKey("SOFTWARE\$regPackageKey\$($adtSession.AppVendor)\$($adtSession.AppName)"))
 		) {
+			# Compare by provider path, as the key name does not tell the 32-bit and 64-bit view apart.
+			[System.String[]]$knownVersionKeyPaths = $empirumMachineVersionKeys | & { process { [PSADTNXT.Shell.NxtPowerShell]::ToPSProviderPath($_) } }
 			$staticEmpirumMachineAppKey.GetSubKeyNames() | & {
 				process {
 					if ($_ -eq $adtSession.AppVersion) { return }
 					[Microsoft.Win32.RegistryKey]$staticEmpirumMachineVersionKey = $staticEmpirumMachineAppKey.OpenSubKey($_)
-					if ($staticEmpirumMachineVersionKey.Name -notin @($empirumMachineVersionKeys | Select-Object -ExpandProperty Name)) {
+					if ([PSADTNXT.Shell.NxtPowerShell]::ToPSProviderPath($staticEmpirumMachineVersionKey) -notin $knownVersionKeyPaths) {
 						$empirumMachineVersionKeys.Add($staticEmpirumMachineVersionKey)
+					}
+					else {
+						$staticEmpirumMachineVersionKey.Close()
 					}
 				}
 			}
@@ -67,47 +73,55 @@
 		foreach ($empirumMachineVersionKey in $empirumMachineVersionKeys) {
 			if ([Microsoft.Win32.RegistryKey]$empirumMachineSetupKey = $empirumMachineVersionKey.OpenSubKey('Setup')) {
 				if ($adtSession.NXT.Package.UninstallOld) {
-					Write-ADTLogEntry -Message "Uninstalling old Empirum package [$($empirumMachineVersionKey.Name)]."
-					[System.Collections.Generic.List[System.String]]$arguments = [System.Collections.Generic.List[System.String]]::new()
-					[System.String[]]$uninstallStringParts = ConvertFrom-NXTCommandLine -InputObject ($empirumMachineSetupKey.GetValue('UninstallString'))
-					if ($uninstallStringParts -and $uninstallStringParts.Count -gt 1) {
-						[System.String]$uninstallBinary = [PSADTNXT.Shell.NxtCommandLine]::SearchPath($uninstallStringParts[0], [System.EnvironmentVariableTarget]::Machine)
-						[System.Boolean]$machineSetup = [System.Byte]$empirumMachineSetupKey.GetValue('MachineSetup', 0)
+					if (-not ([System.String]$uninstallString = $empirumMachineSetupKey.GetValue('UninstallString')) -or
+						-not ([System.Collections.Generic.List[System.String]]$uninstallStringParts = try { ConvertFrom-NXTCommandLine -InputObject $uninstallString } catch { $null }) -or
+						-not ([System.IO.FileInfo]$setupInf = $uninstallStringParts.Find({ $args[0] -like '*\Setup.inf' }))
+					) {
+						Write-ADTLogEntry -Severity Warning -Message "The Empirum uninstall string [$uninstallString] cannot be parsed. Skipping uninstallation."
+					}
+					elseif (-not ([System.IO.FileInfo]$setupExe = [PSADTNXT.Shell.NxtCommandLine]::SearchPath($uninstallStringParts[0], [System.EnvironmentVariableTarget]::Machine)) -or -not $setupExe.Exists) {
+						Write-ADTLogEntry -Severity Warning -Message "The linked [$($setupExe.FullName)] was not found. Assuming the agent was removed. Skipping uninstallation."
+					}
+					elseif (-not $setupInf.Exists) {
+						Write-ADTLogEntry -Severity Warning -Message "The linked [$($setupInf.FullName)] was not found. Maybe the package was reinstalled manually? Skipping uninstallation."
+					}
+					else {
+						Write-ADTLogEntry -Message "Uninstalling old Empirum package [$($empirumMachineVersionKey.Name)]."
+						[System.Boolean]$machineSetup = $empirumMachineSetupKey.GetValue('MachineSetup') -eq '1'
 						[System.String]$logFilePath = [System.IO.Path]::Combine($adtSession.LogPath, "emp_old_uninstall_$($adtEnvironment.DeploymentTimestamp).log")
 
-						$arguments.AddRange([System.String[]]$uninstallStringParts[1..($uninstallStringParts.Length - 1)])
+						[System.Collections.Generic.List[System.String]]$arguments = $uninstallStringParts.GetRange(1, $uninstallStringParts.Count - 1)
 						$arguments.AddRange(([System.String[]]@('/X8', '/S0', '/F', "/E+$logFilePath")))
 						if ($machineSetup) { $arguments.Add('/AW') }
 
-						$adtSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -FilePath $uninstallBinary -ArgumentList $arguments -ExitOnProcessFailure))
-					}
-					else {
-						Write-ADTLogEntry -Severity Error -Message 'Cannot run uninstallation, as uninstall string is not valid.'
+						$adtSession.NXT.ProcessResults.Add((Start-ADTProcess -PassThru -FilePath $setupExe.FullName -ArgumentList $arguments -ExitOnProcessFailure))
+
+						# Clear the old Empirum app path
+						if (([System.String]$appPath = $empirumMachineSetupKey.GetValue('AppPath')) -and [System.IO.Directory]::Exists($appPath)) {
+							Write-ADTLogEntry -Message "Clearing old Empirum directory [$appPath]."
+							[System.IO.Directory]::Delete($appPath, $true)
+							Remove-NXTEmptyFolder -Path "$appPath\.." -RootPath "$appPath\..\.."
+						}
 					}
 				}
-
-				# Clear the old Empirum app path
-				if (([System.String]$appPath = $empirumMachineSetupKey.GetValue('AppPath')) -and [System.IO.Directory]::Exists($appPath)) {
-					Write-ADTLogEntry -Message "Clearing old Empirum directory [$appPath]."
-					[System.IO.Directory]::Delete($appPath, $true)
-					Remove-NXTEmptyFolder -Path "$appPath\.." -RootPath "$appPath\..\.."
-				}
-
 				$empirumMachineSetupKey.Close()
 			}
 
 			Write-ADTLogEntry -Message "Deleting old Empirum registration [$($empirumMachineVersionKey.Name)]."
+			[System.String]$empirumMachineVersionKeyPath = [PSADTNXT.Shell.NxtPowerShell]::ToPSProviderPath($empirumMachineVersionKey)
+			[System.String]$empirumMachineAppKeyPath = $empirumMachineVersionKeyPath.Substring(0, $empirumMachineVersionKeyPath.LastIndexOf('\'))
+			[System.String]$empirumMachineVendorKeyPath = $empirumMachineAppKeyPath.Substring(0, $empirumMachineAppKeyPath.LastIndexOf('\'))
 			[PSADTNXT.Extensions.NxtRegistryExtensions]::DeleteTree($empirumMachineVersionKey)
-			[Microsoft.Win32.RegistryKey]$empriumMachineAppKey = [PSADTNXT.Extensions.NxtRegistryExtensions]::GetParent($empirumMachineVersionKey)
-			Remove-NXTEmptyRegistryKey -Key $empriumMachineAppKey.Name
-			[Microsoft.Win32.RegistryKey]$empirumMachineVendorKey = [PSADTNXT.Extensions.NxtRegistryExtensions]::GetParent($empriumMachineAppKey)
-			Remove-NXTEmptyRegistryKey -Key $empirumMachineVendorKey.Name
+			$empirumMachineVersionKey.Close()
+			Remove-NXTEmptyRegistryKey -Key $empirumMachineAppKeyPath
+			Remove-NXTEmptyRegistryKey -Key $empirumMachineVendorKeyPath
 		}
 
 		$empirumMachineUninstallKeys | & {
 			process {
 				Write-ADTLogEntry -Message "Deleting old Empirum uninstall key [$($_.Name)]"
 				[PSADTNXT.Extensions.NxtRegistryExtensions]::Delete($_)
+				$_.Close()
 			}
 		}
 
@@ -124,23 +138,24 @@
 
 						$uninstallRoot.GetSubKeyNames() | & {
 							process {
-								[Microsoft.Win32.RegistryKey]$uninstallKey = $uninstallRoot.OpenSubKey($_)
+								if (-not ([Microsoft.Win32.RegistryKey]$uninstallKey = $uninstallRoot.OpenSubKey($_))) { return }
 								[System.String]$machineKeyName = $uninstallKey.GetValue('MachineKeyName')
 								if ($machineKeyName -like $keyRef -and
 									$machineKeyName -notlike "*\$($adtSession.AppVersion)" -and
 									$uninstallKey.GetValue('UninstallString') -like '*\setup.exe*\setup.inf*'
 								) {
 									if (([Microsoft.Win32.RegistryKey]$empirumUserVersionKey = $baseKey.OpenSubKey('SOFTWARE\' + $machineKeyName))) {
+										[System.String]$empirumUserVersionKeyPath = [PSADTNXT.Shell.NxtPowerShell]::ToPSProviderPath($empirumUserVersionKey)
+										[System.String]$empirumUserAppKeyPath = $empirumUserVersionKeyPath.Substring(0, $empirumUserVersionKeyPath.LastIndexOf('\'))
+										[System.String]$empirumUserVendorKeyPath = $empirumUserAppKeyPath.Substring(0, $empirumUserAppKeyPath.LastIndexOf('\'))
 										[PSADTNXT.Extensions.NxtRegistryExtensions]::DeleteTree($empirumUserVersionKey)
-										[Microsoft.Win32.RegistryKey]$empriumUserAppKey = [PSADTNXT.Extensions.NxtRegistryExtensions]::GetParent($empirumUserVersionKey)
-										Remove-NXTEmptyRegistryKey -Key $empriumUserAppKey.Name
-										[Microsoft.Win32.RegistryKey]$empirumUserVendorKey = [PSADTNXT.Extensions.NxtRegistryExtensions]::GetParent($empriumUserAppKey)
-										$empriumUserAppKey.Close()
-										Remove-NXTEmptyRegistryKey -Key $empirumUserVendorKey.Name
-										$empirumUserVendorKey.Close()
+										$empirumUserVersionKey.Close()
+										Remove-NXTEmptyRegistryKey -Key $empirumUserAppKeyPath
+										Remove-NXTEmptyRegistryKey -Key $empirumUserVendorKeyPath
 									}
 									[PSADTNXT.Extensions.NxtRegistryExtensions]::Delete($uninstallKey)
 								}
+								$uninstallKey.Close()
 							}
 						}
 						$uninstallRoot.Close()
@@ -155,7 +170,9 @@
 					$staticEmpirumUserAppKey.GetSubKeyNames() | & {
 						process {
 							if ($_ -eq $adtSession.AppVersion) { return }
-							[PSADTNXT.Extensions.NxtRegistryExtensions]::DeleteTree($staticEmpirumUserAppKey.OpenSubKey($_))
+							[Microsoft.Win32.RegistryKey]$staticEmpirumUserVersionKey = $staticEmpirumUserAppKey.OpenSubKey($_)
+							[PSADTNXT.Extensions.NxtRegistryExtensions]::DeleteTree($staticEmpirumUserVersionKey)
+							$staticEmpirumUserVersionKey.Close()
 						}
 					}
 					$staticEmpirumUserAppKey.Close()

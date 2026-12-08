@@ -23,6 +23,10 @@
     <PublishDir>$(RootOutputPath)\PSAppDeployToolkit.Neo42.Extensions.WinGet\lib\$(TargetFramework)</PublishDir>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Neo42.PSADTNXT\Neo42.PSADTNXT.csproj" PrivateAssets="All" />
+  </ItemGroup>
+
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
     <DebugSymbols>false</DebugSymbols>
     <DebugType>none</DebugType>

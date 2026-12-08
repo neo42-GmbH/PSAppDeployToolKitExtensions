@@ -84,7 +84,8 @@ namespace PSADTNXT.IO
 #if NET8_0_OR_GREATER
 			return FileSystemAclExtensions.CreateDirectory(access, path);
 #else
-			return Directory.CreateDirectory(path, access);
+			// .NET Framework returns a DirectoryInfo whose ToString() only yields the folder name, so recreate it from the full path.
+			return new DirectoryInfo(Directory.CreateDirectory(path, access).FullName);
 #endif
 		}
 
