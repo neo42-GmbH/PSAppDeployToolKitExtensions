@@ -105,17 +105,17 @@ Describe 'New-NXTTemporaryFolder' {
 		}
 
 		It 'Should set the predefined permissions' {
-			Test-NXTFolderPermission -Path $folder.FullName -FullControl $sidCurrentUser, $sidSystem -ReadAndExecute $sidUsers | Should -BeTrue
+			Test-NXTFolderPermission -Path $folder.FullName -FullControl $sidCurrentUser, $sidSystem | Should -BeTrue
 		}
 
-		It 'Should not grant more than read and execute permissions to users' {
-			Test-NXTFolderPermission -Path $folder.FullName -Write $sidUsers | Should -BeFalse
+		It 'Should not grant any permissions to users' {
+			Test-NXTFolderPermission -Path $folder.FullName -ReadAndExecute $sidUsers | Should -BeFalse
 		}
 
 		It 'Should protect the permissions' {
 			[System.Security.AccessControl.DirectorySecurity]$acl = Get-Acl -LiteralPath $folder.FullName
 			$acl.AreAccessRulesProtected | Should -BeTrue
-			$acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object -Unique | Should -Be (@($sidCurrentUser, $sidSystem, $sidUsers) | Sort-Object -Unique)
+			$acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object -Unique | Should -Be (@($sidCurrentUser, $sidSystem) | Sort-Object -Unique)
 		}
 	}
 

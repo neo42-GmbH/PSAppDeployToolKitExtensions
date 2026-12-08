@@ -48,6 +48,19 @@
 				}
 			}
 
+			# Clear the temporary folders
+			[System.IO.DirectoryInfo]$pathBase = [System.IO.Path]::Combine((Get-ADTEnvironmentTable).envTemp, 'n42Tmp')
+			try {
+				if ($pathBase.Exists) {
+					Write-ADTLogEntry -Message "Deleting temporary files from [$($pathBase.FullName)]."
+					$pathBase.Delete($true)
+				}
+			}
+			catch {
+				# Best effort only, a failure here must not prevent the remaining close actions.
+				Write-ADTLogEntry -Severity Warning -Message "Could not delete temporary base [$($pathBase.FullName)]: $($_.Exception.Message)"
+			}
+
 			# Don't run any actions. FastRetry indicates that the deployment has been deferred or should continue at a later time.
 			if ($adtSession.GetDeploymentStatus() -eq [PSADT.Module.DeploymentStatus]::FastRetry) {
 				Write-ADTLogEntry -Message 'Deployment status is FastRetry. Skipping close actions.'

@@ -6,6 +6,7 @@
 	This function generates a new temporary folder in a specified or default root path, ensuring the folder has specific security permissions set.
 	If the provided root path doesn't exist or has incorrect permissions, it will be recreated accordingly.
 	The function ensures unique naming for the temporary folder and outputs its path upon successful creation.
+	Requires an active neo42 deployment session, as the temporary folders are removed when that session is closed.
 	.OUTPUTS
 	System.IO.DirectoryInfo - The created temporary folder.
 	.EXAMPLE
@@ -23,12 +24,21 @@
 	}
 	process {
 		try {
+			# The temporary folders are only cleaned up when a neo42 deployment session is closed
+			if ((Get-ADTSession) -isnot [PSADTNXT.Foundation.NxtDeploymentSession]) {
+				[System.Collections.Hashtable]$errorParams = @{
+					Exception = [System.InvalidOperationException]::new('This function requires an active neo42 deployment session.')
+					Category  = [System.Management.Automation.ErrorCategory]::InvalidOperation
+					ErrorId   = 'NxtDeploymentSessionRequired'
+				}
+				throw (New-ADTErrorRecord @errorParams)
+			}
+
 			[System.IO.DirectoryInfo]$pathBase = [System.IO.Path]::Combine($adtEnvironment.envTemp, 'n42Tmp')
 			[System.Security.Principal.SecurityIdentifier]$ownerSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
 			[System.Collections.Hashtable]$newFolderSplat = @{
-				FullControl       = @($ownerSid, [System.Security.Principal.WellKnownSidType]::LocalSystemSid)
-				ReadAndExecute    = [System.Security.Principal.WellKnownSidType]::BuiltinUsersSid
 				Owner             = $ownerSid
+				FullControl       = @($ownerSid, [System.Security.Principal.WellKnownSidType]::LocalSystemSid)
 				InformationAction = [System.Management.Automation.ActionPreference]::SilentlyContinue
 			}
 
@@ -52,7 +62,6 @@
 		}
 	}
 	end {
-		Add-ADTModuleCallback -HookPoint PreClose -Callback $script:CommandTable.'Remove-NXTTemporaryFolder'
 		Complete-ADTFunction -Cmdlet $PSCmdlet
 	}
 }
