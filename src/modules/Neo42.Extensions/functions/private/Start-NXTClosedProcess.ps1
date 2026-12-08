@@ -28,7 +28,7 @@
 				process {
 					try {
 						if (-not [System.IO.File]::Exists($_.FilePath)) {
-							Write-ADTLogEntry -Severity Warning -Message "The previously closed process [$($_.FilePath)] does no longer exist. Skipping re-open."
+							Write-ADTLogEntry -Severity Warning -Message "The executable of the previously closed executable [$($_.FilePath)] does no longer exist. Skipping re-open."
 							return
 						}
 
