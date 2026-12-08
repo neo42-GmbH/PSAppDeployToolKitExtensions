@@ -43,18 +43,42 @@
 				throw (New-ADTErrorRecord @errorParams)
 			}
 
-			# Get the full path to the install target, which may be a relative path from the session files directory or an absolute path.
-			[System.IO.FileInfo]$installerTarget = if ([System.IO.Path]::IsPathRooted($adtSession.NXT.Install.Target)) {
-				$adtSession.NXT.Install.Target
-			}
-			else {
-				[System.IO.Path]::Combine($adtSession.DirFiles, $adtSession.NXT.Install.Target)
-			}
-
 			# Create detection criteria base on manifest information
 			# Set detection criteria if the installer type is detectable in an application store
 			if (($adtSession.NXT.Detection.Enabled = Test-NXTDetectableApplication -DeploymentMethod $adtSession.NXT.Install.Method)) {
-				$adtSession.NXT.Detection.Criteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method -Name $adtSession.AppName -Vendor $adtSession.AppVendor -Installer $installerTarget
+				$adtSession.NXT.Detection.Criteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method -Name $adtSession.AppName -Vendor $adtSession.AppVendor
+
+				# Like WinGet, use the DisplayVersion of the manifest as the expected installed version, if all entries agree on one version.
+				[PSADTNXT.Application.NxtVersion[]]$displayVersions = @(
+					foreach ($entry in $installerModel.AppsAndFeaturesEntries) {
+						[PSADTNXT.Application.NxtVersion]$version = $null
+						if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayVersion) -and [PSADTNXT.Application.NxtVersion]::TryParse($entry.DisplayVersion, [ref]$version)) {
+							$version
+						}
+					}
+				)
+				if ($displayVersions.Count -gt 0 -and -not ($displayVersions | & { process { if (-not $displayVersions[0].Equals($_)) { $_ } } })) {
+					Write-ADTLogEntry -Message "Using the WinGet manifest display version [$($displayVersions[0])] as detection target version."
+					$adtSession.NXT.Detection.TargetVersion = $displayVersions[0]
+				}
+				elseif ($displayVersions.Count -gt 0) {
+					Write-ADTLogEntry -Message "The WinGet manifest defines different display versions [$([System.String]::Join(', ', $displayVersions))]. Keeping the configured detection target version [$($adtSession.NXT.Detection.TargetVersion)]."
+				}
+
+				# Like WinGet, uninstall the detected application: an empty target resolves the target and arguments from the detected application.
+				# The uninstaller may differ from the installer, so the method is resolved from the installed application, if there is exactly one.
+				[System.Collections.Hashtable]$uninstallMethodParams = @{
+					Model            = $installerModel
+					DeploymentMethod = $adtSession.NXT.Install.Method
+				}
+				[PSADT.Types.InstalledApplication[]]$installedApplications = @(Get-NXTApplication -Criteria $adtSession.NXT.Detection.Criteria)
+				if ($installedApplications.Length -eq 1) {
+					$uninstallMethodParams['Application'] = $installedApplications[0]
+				}
+				$adtSession.NXT.Uninstall.Method = Get-NXTUninstallMethod @uninstallMethodParams
+				$adtSession.NXT.Uninstall.Target = [System.String]::Empty
+				$adtSession.NXT.Uninstall.Arguments = [System.String]::Empty
+				$adtSession.NXT.Uninstall.Defaults = $true
 			}
 		}
 		catch {

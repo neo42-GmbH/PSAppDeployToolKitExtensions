@@ -43,6 +43,9 @@ $ExecutionContext.SessionState.PSVariable.Set(
 # Ensure coding standards are enforced.
 Set-StrictMode -Version 3.0
 
+# Pattern for version-like tokens in application names (e.g. '24.08', 'v1.2.3', '2015-2022'), simplified from the WinGet name normalization.
+New-Variable -Name 'VersionTokenPattern' -Scope Script -Option Constant -Value '(?i)(?<![\p{L}\p{Nd}])(?:v|ver|version|build|release)?\s?\d+(?:[.\-_]\d+)+[\p{L}\p{Nd}]*'
+
 # Import assemblies required for the module. Due to network location support, the assemblies are loaded within the module itself.
 [System.IO.Directory]::EnumerateFiles("$PSScriptRoot\lib\$(if ($PSVersionTable.PSEdition.Equals('Desktop')) { 'net472' } else { 'net8.0' })", '*.dll') | & {
 	begin {
