@@ -4378,6 +4378,7 @@ New-NXTTemporaryFolder
 This function generates a new temporary folder in a specified or default root path, ensuring the folder has specific security permissions set.
 If the provided root path doesn't exist or has incorrect permissions, it will be recreated accordingly.
 The function ensures unique naming for the temporary folder and outputs its path upon successful creation.
+Requires an active neo42 deployment session, as the temporary folders are removed when that session is closed.
 
 ### EXAMPLES
 
