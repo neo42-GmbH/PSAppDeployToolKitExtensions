@@ -13,7 +13,14 @@
 	)
 	begin {
 		Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
-		[System.Management.Automation.ScriptBlock]$isArp = { $args[0] -in @([PSADTNXT.Application.ApplicationStore]::ARP, [PSADTNXT.Application.ApplicationStore]::ARP32, [PSADTNXT.Application.ApplicationStore]::ARP64) }
+		[System.Management.Automation.ScriptBlock]$isArp = {
+			$args[0] -in @(
+				[PSADTNXT.Application.ApplicationStore]::ARP,
+				[PSADTNXT.Application.ApplicationStore]::ARP32,
+				[PSADTNXT.Application.ApplicationStore]::ARP64,
+				[PSADTNXT.Application.ApplicationStore]::Package
+			)
+		}
 	}
 	process {
 		try {
