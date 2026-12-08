@@ -461,12 +461,13 @@
 			Block-ADTAppExecution -Processes $blockableApps
 		}
 
-		# Show the progress bar if enabled for the duration of the deployment
-		if ($ADTSession.NXT.SetupCfg['Options']['ShowProgress'] -eq '1') {
-			Show-ADTInstallationProgress -NotTopMost:($ADTSession.NXT.SetupCfg['AskKillProcesses']['TopMostWindow'] -ne '2') -AllowMove
-		}
-		elseif (-not $NoBalloonTip -and $ADTSession.NXT.SetupCfg['Options']['ShowBalloonNotifications'] -in @('1', '2')) {
-			Show-ADTBalloonTip -BalloonTipIcon Info -BalloonTipText $adtStrings['BalloonTip']['Start'][$ADTSession.DeploymentType.ToString()]
+		if (-not $ADTSession.NXT.DeploymentType.IsUserPart) {
+			if ($ADTSession.NXT.SetupCfg['Options']['ShowProgress'] -eq '1') {
+				Show-ADTInstallationProgress -NotTopMost:($ADTSession.NXT.SetupCfg['AskKillProcesses']['TopMostWindow'] -ne '2') -AllowMove
+			}
+			elseif (-not $NoBalloonTip -and $ADTSession.NXT.SetupCfg['Options']['ShowBalloonNotifications'] -in @('1', '2')) {
+				Show-ADTBalloonTip -BalloonTipIcon Info -BalloonTipText $adtStrings['BalloonTip']['Start'][$ADTSession.DeploymentType.ToString()]
+			}
 		}
 
 		Complete-ADTFunction -Cmdlet $PSCmdlet
