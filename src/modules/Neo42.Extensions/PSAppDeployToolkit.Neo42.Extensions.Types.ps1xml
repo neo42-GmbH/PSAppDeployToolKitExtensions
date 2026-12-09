@@ -40,9 +40,7 @@ It is used to define custom types and their members for PowerShell objects.
 			<ScriptProperty>
 				<Name>UpgradeCode</Name>
 				<GetScriptBlock>
-					if ($this.WindowsInstaller -and $this.ProductCode -and ([System.Nullable[System.Guid]]$guid = [PSADTNXT.Extensions.NxtPsadtExtensions]::GetUpgradeCode($this.ProductCode))) {
-						$guid.ToString('B').ToUpper()
-					}
+					[PSADTNXT.Extensions.NxtPsadtExtensions]::GetUpgradeCode($this)
 				</GetScriptBlock>
 			</ScriptProperty>
 			<ScriptProperty>
@@ -55,6 +53,12 @@ It is used to define custom types and their members for PowerShell objects.
 				<Name>BurnInstaller</Name>
 				<GetScriptBlock>
 					[PSADTNXT.Extensions.NxtPsadtExtensions]::IsBurnInstaller($this)
+				</GetScriptBlock>
+			</ScriptProperty>
+			<ScriptProperty>
+				<Name>NullsoftInstaller</Name>
+				<GetScriptBlock>
+					[PSADTNXT.Extensions.NxtPsadtExtensions]::IsNullsoftInstaller($this)
 				</GetScriptBlock>
 			</ScriptProperty>
 			<ScriptProperty>

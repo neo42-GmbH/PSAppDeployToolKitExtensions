@@ -5,7 +5,7 @@
 	.DESCRIPTION
 	Like WinGet, the uninstaller is determined by the installed application rather than the installer, as both may differ (e.g. an EXE installer that installs an MSI).
 	The method is resolved in the following order:
-	1. The installed application, if its type can be identified (MSI, AppX, Burn, Inno Setup).
+	1. The installed application, if its type can be identified (MSI, AppX, Burn, Inno Setup, Nullsoft).
 	2. The installer type of the AppsAndFeatures entries in the WinGet manifest, if all entries agree on one type.
 	3. The deployment method of the installer.
 	.PARAMETER Model
@@ -46,6 +46,9 @@
 				}
 				elseif ($Application.InnoSetupInstaller) {
 					[PSADTNXT.Deployment.DeploymentMethod]::InnoSetup
+				}
+				elseif ($Application.NullsoftInstaller) {
+					[PSADTNXT.Deployment.DeploymentMethod]::Nullsoft
 				}
 
 				if ($null -ne $applicationMethod) {
