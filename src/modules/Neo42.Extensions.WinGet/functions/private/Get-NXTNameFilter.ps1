@@ -31,7 +31,7 @@
 			[System.String]$nameQuery = [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent((ConvertTo-NXTRegexQuery -Text $DisplayName -RemoveVersion -Exact))
 
 			"((`$_.DisplayName -replace '$versionPattern', ' ') -match '$nameQuery')"
-			Get-NXTPropertyFilter -Property 'Publisher' -Operator 'match' -Value "^`$|$(ConvertTo-NXTRegexQuery -Text $Publisher)"
+			Get-NXTPropertyFilter Publisher -Match "^`$|$(ConvertTo-NXTRegexQuery -Text $Publisher)"
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
