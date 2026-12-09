@@ -8,7 +8,6 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using Microsoft.Dism.Commands;
 using Microsoft.Win32;
-using PSADT.ProcessManagement;
 using PSADT.Types;
 using PSADTNXT.Application;
 using PSADTNXT.Package;
@@ -200,18 +199,21 @@ namespace PSADTNXT.Extensions
 		/// Checks whether the uninstaller of the application is an NSIS executable.
 		/// </summary>
 		/// <returns><see langword="false"/> if the uninstall string does not start with an absolute path to an existing executable or the file cannot be read.</returns>
+		/// <remarks>
+		/// PSADT keeps the file path of the uninstall string as written, so environment variables are expanded here.
+		/// <see cref="object.ToString"/> returns that original path, whereas <see cref="FileSystemInfo.FullName"/> would resolve a relative path against the current directory.
+		/// </remarks>
 		private static bool HasNullsoftUninstaller(InstalledApplication application)
 		{
-			var commandLine = string.IsNullOrWhiteSpace(application.UninstallString) ? application.QuietUninstallString : application.UninstallString;
-			if (string.IsNullOrWhiteSpace(commandLine))
+			var filePath = application.UninstallStringFilePath ?? application.QuietUninstallStringFilePath;
+			if (filePath is null)
 			{
 				return false;
 			}
 
 			try
 			{
-				var arguments = CommandLineUtilities.CommandLineToArgumentList(commandLine!, false);
-				var uninstaller = arguments.Count > 0 ? Environment.ExpandEnvironmentVariables(arguments[0]) : string.Empty;
+				var uninstaller = Environment.ExpandEnvironmentVariables(filePath.ToString());
 				if (!uninstaller.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !Path.IsPathRooted(uninstaller))
 				{
 					return false;
