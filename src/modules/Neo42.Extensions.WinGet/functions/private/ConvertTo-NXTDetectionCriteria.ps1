@@ -6,7 +6,7 @@
 	Follows the WinGet logic to correlate installed applications with a package:
 	- An application matches if ANY strong identifier (ProductCode, UpgradeCode, PackageFamilyName) matches.
 	- Name and publisher are only used as a weak match for entries without a strong identifier.
-	- Weak matches ignore system components, except the ones hidden by a package. Strong identifiers also match system components.
+	- Like WinGet, system components are ignored entirely, except the ones hidden by a package (HiddenByPackage).
 	#>
 	[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'It does not use plural nouns')]
 	[OutputType([PSADTNXT.Application.NxtApplicationCriteria])]
@@ -39,7 +39,8 @@
 				}
 			}
 			[System.Collections.Generic.List[System.String]]$filters = [System.Collections.Generic.List[System.String]]::new()
-			# Like WinGet, weak matches ignore system components, except the ones hidden by a package
+			# Like WinGet, ignore system components, except the ones hidden by a package. Checked first, because SystemComponent is cheap
+			# and HiddenByPackage is only read from the registry for hidden entries.
 			[System.String]$visibleFilter = '(-not $_.SystemComponent -or $_.HiddenByPackage)'
 
 			# One filter per AppsAndFeatures entry: strong identifiers if available, otherwise name and publisher
@@ -60,7 +61,6 @@
 				}
 				elseif (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) {
 					[System.String]$publisher = if ([System.String]::IsNullOrWhiteSpace($entry.Publisher)) { $Vendor } else { $entry.Publisher }
-					$entryFilters.Add($visibleFilter)
 					Get-NXTNameFilter -DisplayName $entry.DisplayName -Publisher $publisher | & { process { $entryFilters.Add($_) } }
 				}
 				else {
@@ -94,14 +94,17 @@
 			# Without any information from the manifest, fall back to the application name and vendor of the session
 			if ($filters.Count -eq 0 -and -not $criteria.ContainsKey('Identifier')) {
 				[System.Collections.Generic.List[System.String]]$fallbackFilters = [System.Collections.Generic.List[System.String]]::new()
-				$fallbackFilters.Add($visibleFilter)
 				$fallbackFilters.Add((Get-NXTPropertyFilter DisplayName -Match (ConvertTo-NXTRegexQuery -Text $Name)))
 				$fallbackFilters.Add((Get-NXTPropertyFilter Publisher -Match "^`$|$(ConvertTo-NXTRegexQuery -Text $Vendor)"))
 				$filters.Add("($([System.String]::Join(' -and ', $fallbackFilters)))")
 			}
 
-			if ($filters.Count -gt 0) {
-				$criteria['Filter'] = [System.Management.Automation.ScriptBlock]::Create([System.String]::Join(' -or ', $filters))
+			# The visibility check comes first for every match, including a direct lookup by Identifier
+			$criteria['Filter'] = if ($filters.Count -gt 0) {
+				[System.Management.Automation.ScriptBlock]::Create("$visibleFilter -and ($([System.String]::Join(' -or ', $filters)))")
+			}
+			else {
+				[System.Management.Automation.ScriptBlock]::Create($visibleFilter)
 			}
 
 			return [PSADTNXT.Application.NxtApplicationCriteria]::FromHashtable($criteria)
