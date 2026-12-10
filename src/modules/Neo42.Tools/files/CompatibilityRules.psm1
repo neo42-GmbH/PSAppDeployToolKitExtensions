@@ -268,8 +268,8 @@ function Measure-NXTDeprecatedVariable {
 			deployAppScriptFriendlyName                                            = '$adtSession.DeployAppScriptFriendlyName'
 			deployAppScriptParameters                                              = '$adtSession.DeployAppScriptParameters'
 			deployAppScriptVersion                                                 = '$adtSession.DeployAppScriptVersion'
-			DeploymentType                                                         = '$adtSession.DeploymentType'
-			deploymentTypeName                                                     = '$adtSession.DeploymentTypeName'
+			DeploymentType                                                         = '$adtSession.NXT.DeploymentType'
+			deploymentTypeName                                                     = $null
 			DeployMode                                                             = '$adtSession.DeployMode'
 			dirFiles                                                               = '$adtSession.DirFiles'
 			dirSupportFiles                                                        = '$adtSession.DirSupportFiles'

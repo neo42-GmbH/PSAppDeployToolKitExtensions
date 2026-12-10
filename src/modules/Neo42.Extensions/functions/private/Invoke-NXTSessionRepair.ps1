@@ -39,7 +39,15 @@
 						}
 						throw (New-ADTErrorRecord @errorParams)
 					}
-					$result = Start-ADTMsiProcess -Action Repair -RepairMode Repair -RepairFromSource -PassThru -ProductCode $ADTSession.NXT.Detection.Application.PSChildName
+					elseif (-not $ADTSession.NXT.Detection.Application.ProductCode) {
+						[System.Collections.Hashtable]$errorParams = @{
+							Exception = [System.InvalidOperationException]::new("The product code of the application [$($application.DisplayName)] could not be determined for repair operation.")
+							Category  = [System.Management.Automation.ErrorCategory]::InvalidResult
+							ErrorId   = 'ProductCodeNotFoundForRepair'
+						}
+						throw (New-ADTErrorRecord @errorParams)
+					}
+					$result = Start-ADTMsiProcess -Action Repair -RepairMode Repair -RepairFromSource -PassThru -ProductCode $application.ProductCode
 				}
 			}
 			default {

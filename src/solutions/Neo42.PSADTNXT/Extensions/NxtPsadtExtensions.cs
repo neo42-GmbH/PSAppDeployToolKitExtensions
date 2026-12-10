@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using Microsoft.Dism.Commands;
 using Microsoft.Win32;
+using PSADT.ProcessManagement;
 using PSADT.Types;
 using PSADTNXT.Application;
 using PSADTNXT.Package;
@@ -56,12 +57,10 @@ namespace PSADTNXT.Extensions
 			var keyParent = Path.GetDirectoryName(keyPath)!;
 			var uninstallString = (string?)key.GetValue("UninstallString");
 			var quietUninstallString = (string?)key.GetValue("QuietUninstallString");
-			var windowsInstaller = Guid.TryParse(key.Name.Split('\\').Last(), out var productCode) &&
-				(
-					(key.GetValue("WindowsInstaller") is int windowsInstallerKeyValue && windowsInstallerKeyValue == 1) ||
-					uninstallString?.ToString().IndexOf("msiexec.exe", StringComparison.OrdinalIgnoreCase) >= 0 ||
-					quietUninstallString?.ToString().IndexOf("msiexec.exe", StringComparison.OrdinalIgnoreCase) >= 0
-				);
+			var windowsInstaller =
+				(key.GetValue("WindowsInstaller") is int windowsInstallerKeyValue && windowsInstallerKeyValue != 0) ||
+				uninstallString?.IndexOf("msiexec", StringComparison.OrdinalIgnoreCase) >= 0 ||
+				quietUninstallString?.IndexOf("msiexec", StringComparison.OrdinalIgnoreCase) >= 0;
 
 			DirectoryInfo? installSource = null;
 			try
@@ -103,7 +102,7 @@ namespace PSADTNXT.Extensions
 				keyPath,
 				keyParent,
 				keyName,
-				windowsInstaller ? productCode : null,
+				windowsInstaller ? GetMsiProductCode(keyName, quietUninstallString, uninstallString) : null,
 				displayName,
 				(string?)key.GetValue("DisplayVersion"),
 				uninstallString,
@@ -118,6 +117,38 @@ namespace PSADTNXT.Extensions
 				windowsInstaller,
 				key.View != RegistryView.Registry32 && Environment.Is64BitOperatingSystem
 			);
+		}
+
+		/// <summary>
+		/// Gets the product code from the key name, if it is a GUID, or else the first GUID argument of the uninstall strings (best effort),
+		/// e.g. for entries like <c>{GUID}.msq</c> with <c>MsiExec.exe /X {GUID}</c>.
+		/// </summary>
+		private static Guid? GetMsiProductCode(string? keyName, params string?[] commandLines)
+		{
+			if (Guid.TryParse(keyName, out var productCode))
+			{
+				return productCode;
+			}
+
+			foreach (var commandLine in commandLines)
+			{
+				if (commandLine is null || string.IsNullOrWhiteSpace(commandLine))
+				{
+					continue;
+				}
+
+				foreach (var argument in CommandLineUtilities.CommandLineToArgumentList(commandLine))
+				{
+					// The product code is a separate argument ('/X {GUID}') or attached to a switch ('/X{GUID}')
+					var start = argument.Length > 0 && (argument[0] == '/' || argument[0] == '-') ? argument.IndexOf('{') : 0;
+					if (start >= 0 && Guid.TryParse(argument.Substring(start), out productCode))
+					{
+						return productCode;
+					}
+				}
+			}
+
+			return null;
 		}
 
 		/// <summary>
@@ -166,17 +197,31 @@ namespace PSADTNXT.Extensions
 
 		public static bool IsInnoSetupInstaller(this InstalledApplication application)
 		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
 			return application.IsArp() && application.PSChildName.EndsWith("_is1");
 		}
 
 		/// <summary>
-		/// Gets whether the application was installed by a WiX Burn bundle. The result is cached for the lifetime of the <paramref name="application"/> instance.
+		/// Gets whether the application is a WiX Burn bundle.
+		/// Burn writes BundleCachePath and EngineVersion together with the DisplayName in WiX 3.8+ and 4+, so every visible bundle key carries both.
+		/// The BundleProviderKey is not used, because it is optional and may differ from the key name (e.g. Visual C++ Redistributable).
 		/// </summary>
 		public static bool IsBurnInstaller(this InstalledApplication application)
 		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
 			return GetOrAddCachedValue(ref application.GetCache().BurnInstaller, application, static app =>
-				app.TryGetRawValue<string>("BundleProviderKey", out var providerKey) && providerKey.Equals(app.PSChildName, StringComparison.OrdinalIgnoreCase)
-			);
+			{
+				using var key = OpenKey(app);
+				return key?.GetValue("BundleCachePath") is not null && key.GetValue("EngineVersion") is not null;
+			});
 		}
 
 		/// <summary>
@@ -310,6 +355,11 @@ namespace PSADTNXT.Extensions
 		/// </summary>
 		public static bool IsHiddenByPackage(this InstalledApplication application)
 		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
 			return application.GetRawValue(HIDDEN_BY_PACKAGE_VALUE) is not null;
 		}
 

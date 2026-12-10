@@ -3,8 +3,10 @@
 	.SYNOPSIS
 	Gets the filter expressions to match an application by display name and publisher. Outputs one expression for each.
 	.DESCRIPTION
-	Similar to the WinGet name normalization, version tokens are removed from both the expected and the installed display name before comparing.
-	The publisher matches loosely and may be empty.
+	Like WinGet, the expected and the installed display name are normalized (versions, architectures, locales, bracketed text and legal entity suffixes are removed) and must be equal.
+	The expected name is normalized once, so only the installed name is normalized during detection.
+	The publisher must match after the WinGet publisher normalization, see Get-NXTPublisherFilter.
+	Outputs nothing if the display name is empty after the normalization.
 	.PARAMETER DisplayName
 	The expected display name of the application.
 	.PARAMETER Publisher
@@ -27,11 +29,15 @@
 	}
 	process {
 		try {
-			[System.String]$versionPattern = [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($script:VersionTokenPattern)
-			[System.String]$nameQuery = [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent((ConvertTo-NXTRegexQuery -Text $DisplayName -RemoveVersion -Exact))
+			# A name without any letter or digit after the normalization would match unrelated applications
+			[System.String]$normalizedName = [PSADTNXT.WinGet.Text.NxtNameNormalizer]::NormalizeName($DisplayName)
+			if ([System.String]::IsNullOrEmpty($normalizedName)) {
+				Write-ADTLogEntry -Message "The display name [$DisplayName] is empty after the normalization and is not used for detection." -Severity 2
+				return
+			}
 
-			"((`$_.DisplayName -replace '$versionPattern', ' ') -match '$nameQuery')"
-			Get-NXTPropertyFilter -Property 'Publisher' -Operator 'match' -Value "^`$|$(ConvertTo-NXTRegexQuery -Text $Publisher)"
+			"[PSADTNXT.WinGet.Text.NxtNameNormalizer]::NormalizeName(`$_.DisplayName) -eq '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($normalizedName))'"
+			Get-NXTPublisherFilter -Publisher $Publisher
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_

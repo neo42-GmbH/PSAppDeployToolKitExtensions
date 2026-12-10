@@ -258,7 +258,10 @@
 							}
 						}
 
-						if ($Method -in @([PSADTNXT.Deployment.DeploymentMethod]::MSI, [PSADTNXT.Deployment.DeploymentMethod]::AppX)) {
+						if ($Method -eq [PSADTNXT.Deployment.DeploymentMethod]::MSI) {
+							$Target = if ($Application.ProductCode) { $Application.ProductCode.ToString('B') } else { $Application.PSChildName }
+						}
+						elseif ($Method -eq [PSADTNXT.Deployment.DeploymentMethod]::AppX) {
 							$Target = $Application.PSChildName
 						}
 						elseif (-not [System.String]::IsNullOrWhiteSpace($Application.QuietUninstallStringFilePath)) {
