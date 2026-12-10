@@ -55,7 +55,9 @@
 				}
 				if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) {
 					[System.String]$publisher = if ([System.String]::IsNullOrWhiteSpace($entry.Publisher)) { $Vendor } else { $entry.Publisher }
-					$weakFilters.Add("($([System.String]::Join(' -and ', @(Get-NXTNameFilter -DisplayName $entry.DisplayName -Publisher $publisher))))")
+					if (($nameFilters = @(Get-NXTNameFilter -DisplayName $entry.DisplayName -Publisher $publisher)).Count -gt 0) {
+						$weakFilters.Add("($([System.String]::Join(' -and ', $nameFilters)))")
+					}
 				}
 			}
 
@@ -73,17 +75,25 @@
 			}
 
 			# Like WinGet, the package name and publisher are always a weak identifier. Here the application name and vendor of the session.
-			$weakFilters.Add("($(Get-NXTPropertyFilter DisplayName -Match (ConvertTo-NXTRegexQuery -Text $Name)) -and $(Get-NXTPropertyFilter Publisher -Match "^`$|$(ConvertTo-NXTRegexQuery -Text $Vendor)"))")
+			if (($nameFilters = @(Get-NXTNameFilter -DisplayName $Name -Publisher $Vendor)).Count -gt 0) {
+				$weakFilters.Add("($([System.String]::Join(' -and ', $nameFilters)))")
+			}
 
 			# Use the strong identifiers if any visible application matches them. Only otherwise use name and publisher.
 			# A weak match is only evaluated for applications that match by name, so the second lookup of the strong identifiers runs rarely.
 			[System.String]$weakFilter = "($([System.String]::Join(' -or ', $weakFilters)))"
-			[System.String]$filter = if ($strongFilters.Count -gt 0) {
-				[System.String]$strongFilter = "($([System.String]::Join(' -or ', $strongFilters)))"
+			[System.String]$strongFilter = "($([System.String]::Join(' -or ', $strongFilters)))"
+			[System.String]$filter = if ($strongFilters.Count -gt 0 -and $weakFilters.Count -gt 0) {
 				"$visibleFilter -and ($strongFilter -or ($weakFilter -and -not (Get-NXTApplication -Store '$($criteria['Store'])' -Filter { $visibleFilter -and $strongFilter } | Select-Object -First 1)))"
 			}
-			else {
+			elseif ($strongFilters.Count -gt 0) {
+				"$visibleFilter -and $strongFilter"
+			}
+			elseif ($weakFilters.Count -gt 0) {
 				"$visibleFilter -and $weakFilter"
+			}
+			else {
+				throw "The WinGet manifest and the application name [$Name] do not provide any information to detect the application."
 			}
 			$criteria['Filter'] = [System.Management.Automation.ScriptBlock]::Create($filter)
 
