@@ -43,10 +43,13 @@
 					Write-ADTLogEntry -Message "Application [$($installedApps[0].DisplayName)] found installed with version [$($installedApps[0].DisplayVersion)]."
 					$ADTSession.NXT.Detection.IsInstalled = $true
 					$ADTSession.NXT.Detection.Application = $installedApps[0]
-					$ADTSession.NXT.Detection.VersionStatus = if ($ADTSession.NXT.Detection.TargetVersion) {
+					$ADTSession.NXT.Detection.VersionStatus = if ($ADTSession.NXT.Detection.TargetVersion -and -not [System.String]::IsNullOrWhiteSpace($installedApps[0].DisplayVersion)) {
 						Compare-NXTVersion -Version $installedApps[0].DisplayVersion -Target $ADTSession.NXT.Detection.TargetVersion
 					}
 					else {
+						if ([System.String]::IsNullOrWhiteSpace($installedApps[0].DisplayVersion)) {
+							Write-ADTLogEntry -Severity Warning -Message 'The matched application did not include a display version. Assume equal version.'
+						}
 						[PSADTNXT.Application.VersionCompareResult]::Equal
 					}
 				}
