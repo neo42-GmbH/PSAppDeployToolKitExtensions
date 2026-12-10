@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.Dism.Commands;
 using Microsoft.Win32;
+using PSADT.ProcessManagement;
 using PSADT.Types;
 using PSADTNXT.Application;
 using PSADTNXT.Package;
@@ -49,12 +50,10 @@ namespace PSADTNXT.Extensions
 			var keyParent = Path.GetDirectoryName(keyPath)!;
 			var uninstallString = (string?)key.GetValue("UninstallString");
 			var quietUninstallString = (string?)key.GetValue("QuietUninstallString");
-			var windowsInstaller = Guid.TryParse(key.Name.Split('\\').Last(), out var productCode) &&
-				(
-					(key.GetValue("WindowsInstaller") is int windowsInstallerKeyValue && windowsInstallerKeyValue == 1) ||
-					uninstallString?.ToString().IndexOf("msiexec.exe", StringComparison.OrdinalIgnoreCase) >= 0 ||
-					quietUninstallString?.ToString().IndexOf("msiexec.exe", StringComparison.OrdinalIgnoreCase) >= 0
-				);
+			var windowsInstaller =
+				(key.GetValue("WindowsInstaller") is int windowsInstallerKeyValue && windowsInstallerKeyValue != 0) ||
+				uninstallString?.IndexOf("msiexec", StringComparison.OrdinalIgnoreCase) >= 0 ||
+				quietUninstallString?.IndexOf("msiexec", StringComparison.OrdinalIgnoreCase) >= 0;
 
 			DirectoryInfo? installSource = null;
 			try
@@ -96,7 +95,7 @@ namespace PSADTNXT.Extensions
 				keyPath,
 				keyParent,
 				keyName,
-				windowsInstaller ? productCode : null,
+				windowsInstaller ? GetMsiProductCode(keyName, quietUninstallString, uninstallString) : null,
 				displayName,
 				(string?)key.GetValue("DisplayVersion"),
 				uninstallString,
@@ -111,6 +110,38 @@ namespace PSADTNXT.Extensions
 				windowsInstaller,
 				key.View != RegistryView.Registry32 && Environment.Is64BitOperatingSystem
 			);
+		}
+
+		/// <summary>
+		/// Gets the product code from the key name, if it is a GUID, or else the first GUID argument of the uninstall strings (best effort),
+		/// e.g. for entries like <c>{GUID}.msq</c> with <c>MsiExec.exe /X {GUID}</c>.
+		/// </summary>
+		private static Guid? GetMsiProductCode(string? keyName, params string?[] commandLines)
+		{
+			if (Guid.TryParse(keyName, out var productCode))
+			{
+				return productCode;
+			}
+
+			foreach (var commandLine in commandLines)
+			{
+				if (commandLine is null || string.IsNullOrWhiteSpace(commandLine))
+				{
+					continue;
+				}
+
+				foreach (var argument in CommandLineUtilities.CommandLineToArgumentList(commandLine))
+				{
+					// The product code is a separate argument ('/X {GUID}') or attached to a switch ('/X{GUID}')
+					var start = argument.Length > 0 && (argument[0] == '/' || argument[0] == '-') ? argument.IndexOf('{') : 0;
+					if (start >= 0 && Guid.TryParse(argument.Substring(start), out productCode))
+					{
+						return productCode;
+					}
+				}
+			}
+
+			return null;
 		}
 
 		/// <summary>
