@@ -324,7 +324,7 @@ try {
 	Add-NXTDeploymentCallback -Callback (Get-Item -Path 'Function:\Custom*')
 	# Open the ADT session with the parameters collected from the script and the customizations.
 	$adtSession = New-NXTSessionParameter -Invocation $MyInvocation
-	$adtSession = Open-ADTSession @adtSession -PassThru -ForceWimDetection -NoProcessDetection -ExitWithMsiCodes
+	$adtSession = Open-ADTSession @adtSession -PassThru -ForceWimDetection -ExitWithMsiCodes
 }
 catch {
 	$Host.UI.WriteErrorLine((Out-String -InputObject $_ -Width ([System.Int32]::MaxValue)))
