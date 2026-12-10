@@ -13,7 +13,7 @@ param (
 	[System.Collections.Hashtable[]]
 	$CloseProcesses,
 	[Parameter(Mandatory)]
-	[ValidateSet('Install', 'Uninstall', 'Repair')]
+	[ValidateSet('Install', 'Uninstall', 'Repair', '0', '1', '2')]
 	[System.String]
 	$DeploymentType,
 	[Parameter(Mandatory)]
@@ -44,7 +44,7 @@ param (
 	[Parameter(Mandatory, ParameterSetName = 'Options')]
 	[System.Int32]
 	$Options,
-	[ValidateSet('Abort', 'Continue')]
+	[ValidateSet('Abort', 'Continue', '0', '1')]
 	[System.String]
 	$ContinueType = 'Abort',
 	[System.TimeSpan]
@@ -82,6 +82,10 @@ if ([System.Uri]::new($nxtAssemblyPath).IsUnc -or (($nxtAssemblyPath -match '^[A
 else {
 	$null = [System.Reflection.Assembly]::LoadFrom($nxtAssemblyPath)
 }
+
+# The enum types are only available now. ValidateSet already restricted the values to defined names and numbers.
+[PSADT.Module.DeploymentType]$DeploymentType = $DeploymentType
+[PSADTNXT.UI.ContinueType]$ContinueType = $ContinueType
 
 # Expand the options into the individual switches if passed as flags.
 if ($PSCmdlet.ParameterSetName -eq 'Options') {
@@ -318,12 +322,12 @@ $control_CloseApplicationList.View.Columns[1].Header = $nxtStrings['StartedBy']
 $control_PopupCloseWithoutSavingText.Text = $nxtStrings['PopUpCloseApplicationText']
 $control_PopupSureToCloseText.Text = $nxtStrings['PopUpSureToCloseText']
 $control_PopupCloseApplication.Content = $nxtStrings['CloseApplications']
-$control_FollowApplicationText.Text = $nxtStrings['FollowApplication'][$DeploymentType]
-$control_ApplicationCloseText.Text = $nxtStrings['ApplicationClose'][$DeploymentType]
-$control_DeferTextOne.Text = $nxtStrings['ChooseDefer'][$DeploymentType]
+$control_FollowApplicationText.Text = $nxtStrings['FollowApplication'][$DeploymentType.ToString()]
+$control_ApplicationCloseText.Text = $nxtStrings['ApplicationClose'][$DeploymentType.ToString()]
+$control_DeferTextOne.Text = $nxtStrings['ChooseDefer'][$DeploymentType.ToString()]
 $control_DeferTimerText.Text = $nxtStrings['RemainingDeferrals'] -f $DeferTimes
 $control_CloseButton.ToolTip = $nxtStrings['CloseApplicationsTooltip']
-$control_TimerText.Text = $nxtStrings['CloseWithoutSaving'][$ContinueType]
+$control_TimerText.Text = $nxtStrings['CloseWithoutSaving'][$ContinueType.ToString()]
 $control_CustomText.Text = $adtStrings['CloseAppsPrompt']['CustomMessage']
 $control_AppNameText.Text = $Title
 $control_TitleText.Text = $Title

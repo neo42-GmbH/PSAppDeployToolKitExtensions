@@ -374,7 +374,7 @@
 			$showInstallationWelcome['Options'] = $legacyOptions.value__
 
 			# Start the legacy UI. The script writes its output as UTF-8, so it has to be read as such.
-			[System.String]$argumentList = ConvertTo-NXTPsBinaryArgument -File "$($MyInvocation.MyCommand.Module.ModuleBase)\Scripts\CustomAppDeployToolkitUi.ps1" -Arguments $showInstallationWelcome -UseLastExitCode
+			[System.String]$argumentList = ConvertTo-NXTPsBinaryArgument -File "$($MyInvocation.MyCommand.Module.ModuleBase)\Scripts\CustomAppDeployToolkitUi.ps1" -Arguments $showInstallationWelcome -UseEnumValue -UseLastExitCode
 			[System.Text.Encoding]$outputEncoding = [System.Text.UTF8Encoding]::new($false)
 			[System.TimeSpan]$legacyProcessTimeout = $defaultTimeout.Add([System.TimeSpan]::FromSeconds(30))
 			try {
