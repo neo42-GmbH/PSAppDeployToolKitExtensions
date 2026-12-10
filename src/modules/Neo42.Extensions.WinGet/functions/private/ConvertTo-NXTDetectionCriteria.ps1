@@ -5,7 +5,7 @@
 	.DESCRIPTION
 	Follows the WinGet logic to correlate installed applications with a package:
 	- An application matches if ANY strong identifier (ProductCode, UpgradeCode, PackageFamilyName) matches.
-	- Name and publisher are only used as a weak match for entries without a strong identifier.
+	- Name and publisher are a weak match. They are only used if no visible application matches a strong identifier.
 	- Like WinGet, system components are ignored entirely, except the ones hidden by a package (HiddenByPackage).
 	#>
 	[System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'It does not use plural nouns')]
@@ -38,74 +38,54 @@
 					[PSADTNXT.Application.ApplicationStore]::ARP
 				}
 			}
-			[System.Collections.Generic.List[System.String]]$filters = [System.Collections.Generic.List[System.String]]::new()
+			# Strong identifiers (ProductCode, UpgradeCode, PackageFamilyName) and weak identifiers (name and publisher) are collected separately
+			[System.Collections.Generic.List[System.String]]$strongFilters = [System.Collections.Generic.List[System.String]]::new()
+			[System.Collections.Generic.List[System.String]]$weakFilters = [System.Collections.Generic.List[System.String]]::new()
 			# Like WinGet, ignore system components, except the ones hidden by a package. Checked first, because SystemComponent is cheap
 			# and HiddenByPackage is only read from the registry for hidden entries.
 			[System.String]$visibleFilter = '(-not $_.SystemComponent -or $_.HiddenByPackage)'
 
-			# One filter per AppsAndFeatures entry: strong identifiers if available, otherwise name and publisher
 			foreach ($entry in $Model.AppsAndFeaturesEntries) {
-				[System.Collections.Generic.List[System.String]]$entryFilters = [System.Collections.Generic.List[System.String]]::new()
-				[System.Collections.Generic.List[System.String]]$codeFilters = [System.Collections.Generic.List[System.String]]::new()
-
 				# Test the ProductCode first, the UpgradeCode lookup is expensive
 				if (-not [System.String]::IsNullOrWhiteSpace($entry.ProductCode)) {
-					$codeFilters.Add((Get-NXTPropertyFilter PSChildName -EQ $entry.ProductCode))
+					$strongFilters.Add((Get-NXTPropertyFilter PSChildName -EQ $entry.ProductCode))
 				}
 				if (-not [System.String]::IsNullOrWhiteSpace($entry.UpgradeCode)) {
-					$codeFilters.Add((Get-NXTPropertyFilter UpgradeCode -EQ $entry.UpgradeCode))
+					$strongFilters.Add((Get-NXTPropertyFilter UpgradeCode -EQ $entry.UpgradeCode))
 				}
-
-				if ($codeFilters.Count -gt 0) {
-					$entryFilters.Add("($([System.String]::Join(' -or ', $codeFilters)))")
-				}
-				elseif (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) {
+				if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) {
 					[System.String]$publisher = if ([System.String]::IsNullOrWhiteSpace($entry.Publisher)) { $Vendor } else { $entry.Publisher }
-					Get-NXTNameFilter -DisplayName $entry.DisplayName -Publisher $publisher | & { process { $entryFilters.Add($_) } }
+					$weakFilters.Add("($([System.String]::Join(' -and ', @(Get-NXTNameFilter -DisplayName $entry.DisplayName -Publisher $publisher))))")
 				}
-				else {
-					# Entries without any identifying information would match every application
-					continue
-				}
-				$filters.Add("($([System.String]::Join(' -and ', $entryFilters)))")
 			}
 
 			# The PackageFamilyName identifies AppX packages. The package full name is <name>_<version>_<architecture>_<resourceId>_<publisherId>.
-			if ($filters.Count -eq 0 -and
-				$DeploymentMethod -eq [PSADTNXT.Deployment.DeploymentMethod]::AppX -and
-				-not [System.String]::IsNullOrWhiteSpace($Model.PackageFamilyName)
-			) {
+			if ($DeploymentMethod -eq [PSADTNXT.Deployment.DeploymentMethod]::AppX -and -not [System.String]::IsNullOrWhiteSpace($Model.PackageFamilyName)) {
 				if ($Model.PackageFamilyName -notmatch '^(?<name>[\w.-]{3,50})_(?<publisherId>[a-hj-km-np-tv-z0-9]{13})$') {
 					throw "The PackageFamilyName [$($Model.PackageFamilyName)] is not valid."
 				}
-				$filters.Add((Get-NXTPropertyFilter PSChildName -Like "$($Matches['name'])_*_$($Matches['publisherId'])"))
+				$strongFilters.Add((Get-NXTPropertyFilter PSChildName -Like "$($Matches['name'])_*_$($Matches['publisherId'])"))
 			}
 
-			# The installer ProductCode is a strong identifier as well. Use it as identifier if it is the only one, which allows a direct lookup.
+			# The installer ProductCode is a strong identifier as well
 			if (-not [System.String]::IsNullOrWhiteSpace($Model.ProductCode)) {
-				if ($filters.Count -gt 0) {
-					$filters.Add("($(Get-NXTPropertyFilter PSChildName -EQ $Model.ProductCode))")
-				}
-				else {
-					$criteria['Identifier'] = $Model.ProductCode
-				}
+				$strongFilters.Add((Get-NXTPropertyFilter PSChildName -EQ $Model.ProductCode))
 			}
 
-			# Without any information from the manifest, fall back to the application name and vendor of the session
-			if ($filters.Count -eq 0 -and -not $criteria.ContainsKey('Identifier')) {
-				[System.Collections.Generic.List[System.String]]$fallbackFilters = [System.Collections.Generic.List[System.String]]::new()
-				$fallbackFilters.Add((Get-NXTPropertyFilter DisplayName -Match (ConvertTo-NXTRegexQuery -Text $Name)))
-				$fallbackFilters.Add((Get-NXTPropertyFilter Publisher -Match "^`$|$(ConvertTo-NXTRegexQuery -Text $Vendor)"))
-				$filters.Add("($([System.String]::Join(' -and ', $fallbackFilters)))")
-			}
+			# Like WinGet, the package name and publisher are always a weak identifier. Here the application name and vendor of the session.
+			$weakFilters.Add("($(Get-NXTPropertyFilter DisplayName -Match (ConvertTo-NXTRegexQuery -Text $Name)) -and $(Get-NXTPropertyFilter Publisher -Match "^`$|$(ConvertTo-NXTRegexQuery -Text $Vendor)"))")
 
-			# The visibility check comes first for every match, including a direct lookup by Identifier
-			$criteria['Filter'] = if ($filters.Count -gt 0) {
-				[System.Management.Automation.ScriptBlock]::Create("$visibleFilter -and ($([System.String]::Join(' -or ', $filters)))")
+			# Use the strong identifiers if any visible application matches them. Only otherwise use name and publisher.
+			# A weak match is only evaluated for applications that match by name, so the second lookup of the strong identifiers runs rarely.
+			[System.String]$weakFilter = "($([System.String]::Join(' -or ', $weakFilters)))"
+			[System.String]$filter = if ($strongFilters.Count -gt 0) {
+				[System.String]$strongFilter = "($([System.String]::Join(' -or ', $strongFilters)))"
+				"$visibleFilter -and ($strongFilter -or ($weakFilter -and -not (Get-NXTApplication -Store '$($criteria['Store'])' -Filter { $visibleFilter -and $strongFilter } | Select-Object -First 1)))"
 			}
 			else {
-				[System.Management.Automation.ScriptBlock]::Create($visibleFilter)
+				"$visibleFilter -and $weakFilter"
 			}
+			$criteria['Filter'] = [System.Management.Automation.ScriptBlock]::Create($filter)
 
 			return [PSADTNXT.Application.NxtApplicationCriteria]::FromHashtable($criteria)
 		}
