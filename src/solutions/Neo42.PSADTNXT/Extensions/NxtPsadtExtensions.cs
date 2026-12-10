@@ -162,9 +162,15 @@ namespace PSADTNXT.Extensions
 			return application.IsArp() && application.PSChildName.EndsWith("_is1");
 		}
 
+		/// <summary>
+		/// Gets whether the application is a WiX Burn bundle.
+		/// Burn writes BundleCachePath and EngineVersion together with the DisplayName in WiX 3.8+ and 4+, so every visible bundle key carries both.
+		/// The BundleProviderKey is not used, because it is optional and may differ from the key name (e.g. Visual C++ Redistributable).
+		/// </summary>
 		public static bool IsBurnInstaller(this InstalledApplication application)
 		{
-			return application.TryGetRawValue<string>("BundleProviderKey", out var providerKey) && providerKey.Equals(application.PSChildName, StringComparison.OrdinalIgnoreCase);
+			using var key = OpenKey(application);
+			return key?.GetValue("BundleCachePath") is not null && key.GetValue("EngineVersion") is not null;
 		}
 
 		/// <summary>
