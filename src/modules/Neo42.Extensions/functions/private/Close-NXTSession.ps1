@@ -31,6 +31,36 @@
 				Start-NXTClosedProcess -ADTSession $adtSession
 			}
 
+			# Make sure the package registry root never ends up without subkeys, as external tools might remove it otherwise
+			if ($adtSession.NXT.DeploymentType.IsMachinePart) {
+				try {
+					[Microsoft.Win32.RegistryKey]$rootKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+					[Microsoft.Win32.RegistryKey]$subKey = $rootKey.CreateSubKey("$([System.IO.Path]::GetDirectoryName($adtSession.NXT.Package.RegistryKey))\neo42APD")
+					if (-not $subKey.GetValue('CreationDate')) { $subKey.SetValue('CreationDate', (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), [Microsoft.Win32.RegistryValueKind]::String) }
+				}
+				catch {
+					# Best effort only, a failure here must not prevent the remaining close actions.
+					Write-ADTLogEntry -Message "Failed to ensure the package registry root marker key: $($_.Exception.Message)" -DebugMessage
+				}
+				finally {
+					if ($subKey) { $subKey.Close() }
+					if ($rootKey) { $rootKey.Close() }
+				}
+			}
+
+			# Clear the temporary folders
+			[System.IO.DirectoryInfo]$pathBase = [System.IO.Path]::Combine((Get-ADTEnvironmentTable).envTemp, 'n42Tmp')
+			try {
+				if ($pathBase.Exists) {
+					Write-ADTLogEntry -Message "Deleting temporary files from [$($pathBase.FullName)]."
+					$pathBase.Delete($true)
+				}
+			}
+			catch {
+				# Best effort only, a failure here must not prevent the remaining close actions.
+				Write-ADTLogEntry -Severity Warning -Message "Could not delete temporary base [$($pathBase.FullName)]: $($_.Exception.Message)"
+			}
+
 			# Don't run any actions. FastRetry indicates that the deployment has been deferred or should continue at a later time.
 			if ($adtSession.GetDeploymentStatus() -eq [PSADT.Module.DeploymentStatus]::FastRetry) {
 				Write-ADTLogEntry -Message 'Deployment status is FastRetry. Skipping close actions.'
@@ -64,8 +94,15 @@
 			# Register the package state here in order to cache normal exits
 			if ($adtSession.NXT.DeploymentType.IsMachinePart) { Register-NXTPackage -ADTSession $adtSession }
 
+			# Deployment UIs are only shown by the machine part, as user parts would otherwise duplicate them
+			if ($adtSession.NXT.DeploymentType.IsUserPart) {
+				Write-ADTLogEntry -Message 'Skipping deployment UIs for the user part, as they are handled by the machine part.' -DebugMessage
+				return
+			}
+
 			# Only explicitly show the progress balloon it will not be shown by Close-ADTInstallationProgress anyway
-			if ($adtSession.NXT.SetupCfg['Options']['ShowProgress'] -ne '1' -and
+			if (-not $adtSession.NXT.SoftMigration.Result -and
+				$adtSession.NXT.SetupCfg['Options']['ShowProgress'] -ne '1' -and
 				$adtSession.NXT.SetupCfg['Options']['ShowBalloonNotifications'] -in @('1', '2')
 			) {
 				[System.Windows.Forms.ToolTipIcon]$icon = switch ($adtSession.GetDeploymentStatus()) {

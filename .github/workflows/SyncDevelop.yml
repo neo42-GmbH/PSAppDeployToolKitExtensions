@@ -1,0 +1,56 @@
+name: Sync Develop
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - production
+
+concurrency:
+  group: sync-develop
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: checkout-repo
+        uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: sync-develop
+        shell: bash
+        env:
+          MERGED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898099+github-actions[bot]@users.noreply.github.com'
+          git fetch origin production develop
+
+          if git merge-base --is-ancestor origin/production origin/develop; then
+            echo 'develop already contains production. Nothing to do.'
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor origin/develop origin/production; then
+            echo 'Fast-forwarding develop to production.'
+            git push origin origin/production:refs/heads/develop
+            exit 0
+          fi
+
+          # develop received new commits after the merged PR head. Merge production in to avoid rewriting history.
+          echo "develop has commits after $MERGED_HEAD. Merging production into develop."
+          git checkout -B develop origin/develop
+          git merge --no-edit origin/production
+          git push origin develop

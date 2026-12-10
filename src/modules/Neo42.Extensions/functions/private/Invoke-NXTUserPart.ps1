@@ -46,7 +46,6 @@
 		Write-ADTLogEntry -Message "Registering system active setup key [$currentKeyName]."
 		[System.String]$binary, [System.String]$invokeArgs = Resolve-NXTDeployString -Root "$($ADTSession.NXT.Package.Directory.FullName)\neo42-Install" -BinarySeparate -PreferExecutable -Arguments @{
 			DeploymentType   = if ($ADTSession.NXT.DeploymentType.IsInstall) { [PSADTNXT.Deployment.NxtDeploymentType]::TriggerInstallUserPart } else { [PSADTNXT.Deployment.NxtDeploymentType]::TriggerUninstallUserPart }
-			DeployMode       = [PSADT.Module.DeployMode]::Silent
 			DeploymentSystem = $ADTSession.NXT.DeploymentSystem
 		}
 		Set-ADTActiveSetup -StubExePath $binary -Key $currentKeyName -Description $ADTSession.InstallTitle -Version $ADTSession.NXT.UserPartRevision -NoExecuteForCurrentUser -Arguments $invokeArgs
@@ -64,9 +63,11 @@
 		[System.String]$stubPath = $activeSetupKey.GetValue('StubPath')
 		$activeSetupKey.Close()
 
+		# The user part inherits the deploy mode of the machine part, so it may show its own UIs unless the machine part is silent.
+		# Default deployment UIs (e.g. notifications) are only shown by the machine part, see Open-NXTSession and Close-NXTSession.
 		[System.String]$binary, [System.String]$invokeArgs = Resolve-NXTDeployString -Root "$($ADTSession.NXT.Package.Directory.FullName)\neo42-Install" -BinarySeparate -Arguments @{
 			DeploymentType   = if ($ADTSession.NXT.DeploymentType.IsInstall) { [PSADTNXT.Deployment.NxtDeploymentType]::InstallUserPart } else { [PSADTNXT.Deployment.NxtDeploymentType]::UninstallUserPart }
-			DeployMode       = [PSADT.Module.DeployMode]::Silent
+			DeployMode       = $ADTSession.DeployMode
 			DeploymentSystem = $ADTSession.NXT.DeploymentSystem
 		}
 		foreach ($user in $users) {

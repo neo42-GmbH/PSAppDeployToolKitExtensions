@@ -15,9 +15,23 @@
 	}
 	process {
 		try {
+			if ($ADTSession.NXT.DeploymentType.IsUninstall) { return }
+
+			if ($ADTSession.GetDeploymentStatus() -ne [PSADT.Module.DeploymentStatus]::Complete) {
+				if ($ADTSession.NXT.ClosedProcesses) {
+					Write-ADTLogEntry -Severity Warning -Message 'Skipping start of closed apps, as the deployment status prevented it.'
+				}
+				return
+			}
+
 			$ADTSession.NXT.ClosedProcesses | & {
 				process {
 					try {
+						if (-not [System.IO.File]::Exists($_.FilePath)) {
+							Write-ADTLogEntry -Severity Warning -Message "The executable of the previously closed executable [$($_.FilePath)] does no longer exist. Skipping re-open."
+							return
+						}
+
 						[System.Collections.Hashtable]$startParams = @{
 							FilePath = $_.FilePath
 							Username = $_.Username

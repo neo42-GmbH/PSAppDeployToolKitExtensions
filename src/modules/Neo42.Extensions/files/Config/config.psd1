@@ -240,9 +240,9 @@
 				UninstallParams = '--mode unattended'
 			}
 			Burn             = @{
-				InstallParams   = '/quiet MSIRESTARTMANAGERCONTROL=Disable REBOOT=ReallySuppress ALLUSERS=1'
-				SilentParams    = '/quiet MSIRESTARTMANAGERCONTROL=Disable REBOOT=ReallySuppress ALLUSERS=1'
-				UninstallParams = '/quiet MSIRESTARTMANAGERCONTROL=Disable REBOOT=ReallySuppress ALLUSERS=1'
+				InstallParams   = '/quiet /norestart'
+				SilentParams    = '/quiet /norestart'
+				UninstallParams = '/quiet /norestart'
 			}
 			AppX             = @{
 				InstallParams   = '/Region:all /SkipLicense'
