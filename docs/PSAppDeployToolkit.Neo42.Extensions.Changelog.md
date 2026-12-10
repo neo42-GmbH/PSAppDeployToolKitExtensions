@@ -125,7 +125,7 @@ The new format improves the following aspects:
 
 - `UserPartRevision` is now optional. If omitted, the revision is calculated from the package version. In the new format it is configured via `Deployment.UserPartRevision`.
 
-- Extension properties extend the native PSADT types like `InstalledApplication` with info parameters like `.InnoSetupInstaller` or `.BurnInstaller` to make working with these objects easier.
+- Extension properties extend the native PSADT types like `InstalledApplication` with info parameters like `.InnoSetupInstaller`, `.BurnInstaller` or `.NullsoftInstaller` to make working with these objects easier.
 
 - `BlockExecution` can now be controlled at the toolkit level, allowing for more widely scoped control.
 
