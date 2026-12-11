@@ -1120,9 +1120,6 @@ function Measure-NXTDeprecatedFunction {
 						}
 					}
 				}
-				AddParameters       = @{
-					Type = { if (-not $boundParameters.ContainsKey('Type')) { '-Type String' } }
-				}
 			}
 			'Remove-FileFromUserProfiles'            = @{
 				NewFunction         = 'Remove-ADTFileFromUserProfiles'
