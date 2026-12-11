@@ -108,9 +108,6 @@
 
 				. $callHook ([PSADTNXT.Deployment.DeploymentHookPoint]::CustomBegin)
 
-				# Update the detection status before acting on it
-				if ($adtSession.NXT.DeploymentType.IsMachinePart) { Update-NXTDetectionStatus -ADTSession $ADTSession }
-
 				switch ($ADTSession.NXT.DeploymentType) {
 					{ $_.IsUserPart } {
 						$ADTSession.InstallPhase = "$($ADTSession.NXT.DeploymentType):Deployment"
@@ -151,6 +148,9 @@
 						break
 					}
 					{ $_.IsInstall } {
+						# Update the detection status before acting on it
+						Update-NXTDetectionStatus -ADTSession $ADTSession
+
 						. $callHook ([PSADTNXT.Deployment.DeploymentHookPoint]::CustomInstallAndReinstallAndSoftMigrationBegin)
 
 						# Resolve requirements before starting the installation
@@ -306,7 +306,9 @@
 						break
 					}
 					{ $_.IsUninstall } {
+						# Update the detection status before acting on it
 						Update-NXTDetectionStatus -ADTSession $ADTSession
+
 						if (-not $ADTSession.NXT.Detection.Enabled -or $ADTSession.NXT.Detection.IsInstalled) {
 							$ADTSession.InstallPhase = "$($ADTSession.NXT.DeploymentType):Uninstallation"
 							Show-NXTInstallationWelcome -ADTSession $ADTSession -DeploymentDefaults
