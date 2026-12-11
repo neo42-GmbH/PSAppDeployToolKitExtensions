@@ -109,7 +109,7 @@
 				. $callHook ([PSADTNXT.Deployment.DeploymentHookPoint]::CustomBegin)
 
 				# Update the detection status before acting on it
-				Update-NXTDetectionStatus -ADTSession $ADTSession
+				if ($adtSession.NXT.DeploymentType.IsMachinePart) { Update-NXTDetectionStatus -ADTSession $ADTSession }
 
 				switch ($ADTSession.NXT.DeploymentType) {
 					{ $_.IsUserPart } {
