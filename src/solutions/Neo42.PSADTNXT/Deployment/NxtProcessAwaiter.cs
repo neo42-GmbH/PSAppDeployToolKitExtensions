@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -18,14 +19,34 @@ namespace PSADTNXT.Deployment
 
 		public TimeSpan Timeout { get; } = TimeSpan.FromSeconds(30);
 
-		private readonly WildcardPattern _pattern;
+		/// <summary>
+		/// Matches the process name. For a rooted <see cref="Name"/> it serves as a cheap pre-filter before the image path is queried.
+		/// </summary>
+		private readonly WildcardPattern _namePattern;
+
+		/// <summary>
+		/// Matches the full image path. Only set if <see cref="Name"/> is a rooted path.
+		/// </summary>
+		private readonly WildcardPattern? _pathPattern;
 
 		public NxtProcessAwaiter(string name, bool exists = true, TimeSpan? timeout = null)
 		{
+			if (string.IsNullOrWhiteSpace(name))
+			{
+				throw new ArgumentException("Process name cannot be null or whitespace.", nameof(name));
+			}
+
+			// Relative paths would silently be reduced to their file name, so only process names and rooted paths are allowed.
+			if (!NxtPath.IsProcessNameOrRootedPath(name, allowWildcards: true))
+			{
+				throw new ArgumentException($"[{name}] must be a process name or a rooted path.", nameof(name));
+			}
+
 			Name = name;
 			Exists = exists;
 			Timeout = timeout ?? TimeSpan.FromSeconds(30);
-			_pattern = new WildcardPattern(NxtPath.GetExecutableName(Name), WildcardOptions.IgnoreCase);
+			_namePattern = new WildcardPattern(NxtPath.GetExecutableName(Name), WildcardOptions.IgnoreCase);
+			_pathPattern = Path.IsPathRooted(Name) ? new WildcardPattern(Name, WildcardOptions.IgnoreCase) : null;
 		}
 
 		public static implicit operator NxtProcessAwaiter(Hashtable hashtable)
@@ -64,7 +85,38 @@ namespace PSADTNXT.Deployment
 
 		public bool Evaluate()
 		{
-			return Process.GetProcesses().Any(p => _pattern.IsMatch(p.ProcessName)) == Exists;
+			var processes = Process.GetProcesses();
+			try
+			{
+				return processes.Any(IsMatch) == Exists;
+			}
+			finally
+			{
+				Array.ForEach(processes, p => p.Dispose());
+			}
+		}
+
+		private bool IsMatch(Process process)
+		{
+			if (!_namePattern.IsMatch(process.ProcessName))
+			{
+				return false;
+			}
+
+			if (_pathPattern is null)
+			{
+				return true;
+			}
+
+			try
+			{
+				return _pathPattern.IsMatch(process.GetImagePath());
+			}
+			catch (Win32Exception)
+			{
+				// The process has exited in the meantime or cannot be queried, so it cannot be the one we are looking for
+				return false;
+			}
 		}
 
 		public override string ToString()

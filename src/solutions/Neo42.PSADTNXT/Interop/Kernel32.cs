@@ -33,6 +33,11 @@ namespace PSADTNXT.Interop
 		[DllImport("kernel32.dll", SetLastError = true)]
 		public static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
 
+		/// <remarks>Requires only PROCESS_QUERY_LIMITED_INFORMATION, so it also works for elevated and protected processes.</remarks>
+		[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+		[return: MarshalAs(UnmanagedType.Bool)]
+		public static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
+
 		[DllImport("kernel32.dll")]
 		public static extern bool GetExitCodeProcess(IntPtr hProcess, out uint lpExitCode);
 
