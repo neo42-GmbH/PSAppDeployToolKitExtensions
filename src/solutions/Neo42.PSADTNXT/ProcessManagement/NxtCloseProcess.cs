@@ -22,7 +22,7 @@ namespace PSADTNXT.ProcessManagement
 				throw new ArgumentException("Process name cannot be null or whitespace.", nameof(name));
 			}
 
-			ProcessDefinition = new ProcessDefinition(NxtPath.GetExecutableName(name));
+			ProcessDefinition = new ProcessDefinition(GetValidatedName(name));
 			AllowBlocking = true;
 			ReopenMode = ReopenMode.None;
 		}
@@ -34,7 +34,7 @@ namespace PSADTNXT.ProcessManagement
 				throw new ArgumentException("Process name cannot be null or whitespace.", nameof(name));
 			}
 
-			ProcessDefinition = new ProcessDefinition(NxtPath.GetExecutableName(name), description);
+			ProcessDefinition = new ProcessDefinition(GetValidatedName(name), description);
 			AllowBlocking = allowBlocking;
 			ReopenMode = reopenMode;
 		}
@@ -47,7 +47,7 @@ namespace PSADTNXT.ProcessManagement
 			}
 
 			var name = parameters["Name"] is string paramName
-				? NxtPath.GetExecutableName(paramName)
+				? GetValidatedName(paramName)
 				: throw new ArgumentException("Parameter 'Name' is required and must be of type string.", nameof(parameters));
 			var description = parameters["Description"] as string ?? string.Empty;
 
@@ -90,6 +90,17 @@ namespace PSADTNXT.ProcessManagement
 		public override string ToString()
 		{
 			return ProcessDefinition.Name;
+		}
+
+		private static string GetValidatedName(string name)
+		{
+			// PSADT matches neither relative paths, environment variables nor wildcards, so reject them instead of silently reducing them to a process name.
+			if (!NxtPath.IsProcessNameOrRootedPath(name, allowWildcards: false))
+			{
+				throw new ArgumentException($"[{name}] must be a process name or a rooted path without wildcards.", nameof(name));
+			}
+
+			return NxtPath.GetProcessDefinitionName(name);
 		}
 	}
 }
