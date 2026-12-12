@@ -112,8 +112,8 @@ function Measure-NXTCustomMigration {
 							'UserPartRevision' { '$adtSession.NXT.UserPartRevision' }
 							'DisplayVersion' { '$adtSession.NXT.Detection.TargetVersion' }
 							'InstallLocation' { '$adtSession.NXT.InstallLocation' }
-							'InstLogFile' { '$([System.IO.Path]::Combine($adtSession.LogPath, $adtSession.NXT.Install.LogFileName))' }
-							'UninstLogFile' { '$([System.IO.Path]::Combine($adtSession.LogPath, $adtSession.NXT.Uninstall.LogFileName))' }
+							'InstLogFile' { '$([System.IO.Path]::Combine($adtSession.LogPath, $adtSession.NXT.Install.LogName))' }
+							'UninstLogFile' { '$([System.IO.Path]::Combine($adtSession.LogPath, $adtSession.NXT.Uninstall.LogName))' }
 							'InstFile' { '$adtSession.NXT.Install.Target' }
 							'InstPara' { '$adtSession.NXT.Install.Arguments' }
 							'AppendInstParaToDefaultParameters' { '$adtSession.NXT.Install.Defaults' }
