@@ -91,7 +91,7 @@
 			# Update the deployment status one can evaluate for debugging purposes.
 			# Fail soft, as the detection criteria may still be altered in the CustomBegin hook.
 			try {
-				Update-NXTDetectionStatus -ADTSession $adtSession -ErrorAction SilentlyContinue
+				if ($adtSession.NXT.DeploymentType.IsMachinePart) { Update-NXTDetectionStatus -ADTSession $adtSession -ErrorAction SilentlyContinue }
 			}
 			catch {
 				Write-ADTLogEntry -Severity Warning -Message "Initial detection status could not be determined. The detection will be re-evaluated during the deployment. Error: [$($_.FullyQualifiedErrorId)]"
