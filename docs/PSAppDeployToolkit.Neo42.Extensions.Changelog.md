@@ -79,6 +79,9 @@
 
 - Empirum specific logic was moved to a dedicated deployment system module named `PSAppDeployToolkit.Neo42.Extensions.DeploymentSystem`. This module is loaded automatically and applies the deployment system specific logic.
 
+- The deployment system module now also provides **Intune** specific features. They apply when the deployment is started with `-DeploymentSystem Intune`.
+  - If a deployment fails, the logs written during the session are archived as `<InstallName>_<DeploymentType>_<Timestamp>.zip` to `%ProgramData%\Microsoft\IntuneManagementExtension\Logs`. Intune collects this folder with the device diagnostics, so the logs can be retrieved remotely. Per package and deployment type, the current archive and as many previous ones as the toolkit setting `Toolkit.LogMaxHistory` allows are kept.
+
 - The source code of the `DeployNxtApplication.exe` is now part of the repository and build process.
 
 ### Packaging
