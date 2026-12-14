@@ -24,6 +24,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.ComponentModel.Annotations" Version="5.0.0" PrivateAssets="all" />
     <ProjectReference Include="..\Neo42.PSADTNXT\Neo42.PSADTNXT.csproj" PrivateAssets="All" />
   </ItemGroup>
 

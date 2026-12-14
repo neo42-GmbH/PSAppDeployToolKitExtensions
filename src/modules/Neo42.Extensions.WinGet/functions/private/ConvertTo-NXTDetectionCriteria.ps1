@@ -17,13 +17,7 @@
 		$Model,
 		[Parameter(Mandatory)]
 		[PSADTNXT.Deployment.DeploymentMethod]
-		$DeploymentMethod,
-		[Parameter(Mandatory)]
-		[System.String]
-		$Name,
-		[Parameter(Mandatory)]
-		[System.String]
-		$Vendor
+		$DeploymentMethod
 	)
 	begin {
 		Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
@@ -54,7 +48,7 @@
 					$strongFilters.Add((Get-NXTPropertyFilter UpgradeCode -EQ $entry.UpgradeCode))
 				}
 				if (-not [System.String]::IsNullOrWhiteSpace($entry.DisplayName)) {
-					[System.String]$publisher = if ([System.String]::IsNullOrWhiteSpace($entry.Publisher)) { $Vendor } else { $entry.Publisher }
+					[System.String]$publisher = if ([System.String]::IsNullOrWhiteSpace($entry.Publisher)) { $Model.Publisher } else { $entry.Publisher }
 					if (($nameFilters = @(Get-NXTNameFilter -DisplayName $entry.DisplayName -Publisher $publisher)).Count -gt 0) {
 						$weakFilters.Add("($([System.String]::Join(' -and ', $nameFilters)))")
 					}
@@ -74,8 +68,8 @@
 				$strongFilters.Add((Get-NXTPropertyFilter PSChildName -EQ $Model.ProductCode))
 			}
 
-			# Like WinGet, the package name and publisher are always a weak identifier. Here the application name and vendor of the session.
-			if (($nameFilters = @(Get-NXTNameFilter -DisplayName $Name -Publisher $Vendor)).Count -gt 0) {
+			# Like WinGet, the package name and publisher of the default locale are always a weak identifier.
+			if (($nameFilters = @(Get-NXTNameFilter -DisplayName $Model.PackageName -Publisher $Model.Publisher)).Count -gt 0) {
 				$weakFilters.Add("($([System.String]::Join(' -and ', $nameFilters)))")
 			}
 
@@ -93,7 +87,7 @@
 				"$visibleFilter -and $weakFilter"
 			}
 			else {
-				throw "The WinGet manifest and the application name [$Name] do not provide any information to detect the application."
+				throw "The WinGet manifest and the package name [$($Model.PackageName)] do not provide any information to detect the application."
 			}
 			$criteria['Filter'] = [System.Management.Automation.ScriptBlock]::Create($filter)
 

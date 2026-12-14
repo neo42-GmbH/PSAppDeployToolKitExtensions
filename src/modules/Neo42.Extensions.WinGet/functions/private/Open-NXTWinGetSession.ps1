@@ -46,7 +46,7 @@
 			# Create detection criteria base on manifest information
 			# Set detection criteria if the installer type is detectable in an application store
 			if (($adtSession.NXT.Detection.Enabled = Test-NXTDetectableApplication -DeploymentMethod $adtSession.NXT.Install.Method)) {
-				$adtSession.NXT.Detection.Criteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method -Name $adtSession.AppName -Vendor $adtSession.AppVendor
+				$adtSession.NXT.Detection.Criteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method
 
 				# Like WinGet, use the DisplayVersion of the manifest as the expected installed version, if all entries agree on one version.
 				[PSADTNXT.Application.NxtVersion[]]$displayVersions = @(
