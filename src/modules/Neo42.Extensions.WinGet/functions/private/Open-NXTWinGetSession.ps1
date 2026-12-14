@@ -67,9 +67,7 @@
 
 				# Like WinGet, uninstall the detected application: an empty target resolves the target and arguments from the detected application.
 				# The uninstaller may differ from the installer, so the method is resolved from the installed application, if there is exactly one.
-				[System.Collections.Hashtable]$uninstallMethodParams = @{
-					Model            = $installerModel
-				}
+				[System.Collections.Hashtable]$uninstallMethodParams = @{ Model = $installerModel }
 				[PSADT.Types.InstalledApplication[]]$installedApplications = @(Get-NXTApplication -Criteria $adtSession.NXT.Detection.Criteria)
 				if ($installedApplications.Length -eq 1) {
 					$uninstallMethodParams['Application'] = $installedApplications[0]
