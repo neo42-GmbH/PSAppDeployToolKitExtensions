@@ -6,7 +6,7 @@ namespace PSADTNXT.Deployment.Configuration
 	public sealed record NxtProcessAwaiterModel
 	{
 		[Required]
-		[ValidPath]
+		[ValidProcessName(AllowWildcards = true)]
 		public string Name { get; set; } = null!;
 
 		public bool Exists { get; set; } = true;

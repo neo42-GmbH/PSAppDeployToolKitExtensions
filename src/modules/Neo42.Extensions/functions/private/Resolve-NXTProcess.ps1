@@ -40,7 +40,7 @@
 			'Name' {
 				$Name | & {
 					process {
-						Get-ADTRunningProcesses -ProcessObjects ([PSADT.ProcessManagement.ProcessDefinition]::new([PSADTNXT.IO.NxtPath]::GetExecutableName($_))) -InformationAction SilentlyContinue | & { process { $processes.Add($_.Process) } }
+						Get-ADTRunningProcesses -ProcessObjects ([PSADT.ProcessManagement.ProcessDefinition]::new([PSADTNXT.IO.NxtPath]::GetProcessDefinitionName($_))) -InformationAction SilentlyContinue | & { process { $processes.Add($_.Process) } }
 					}
 				}
 			}

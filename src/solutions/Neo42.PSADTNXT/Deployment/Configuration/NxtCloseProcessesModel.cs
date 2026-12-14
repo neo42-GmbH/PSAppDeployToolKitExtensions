@@ -7,7 +7,7 @@ namespace PSADTNXT.Deployment.Configuration
 	public sealed record NxtCloseProcessesModel
 	{
 		[Required]
-		[ValidPath]
+		[ValidProcessName]
 		public string Name { get; set; } = null!;
 
 		public string? Description { get; set; }
