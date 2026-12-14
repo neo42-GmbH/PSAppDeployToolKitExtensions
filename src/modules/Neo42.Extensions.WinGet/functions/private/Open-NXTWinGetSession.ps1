@@ -80,6 +80,9 @@
 				$adtSession.NXT.Uninstall.Arguments = [System.String]::Empty
 				$adtSession.NXT.Uninstall.Defaults = $true
 			}
+			else {
+				$adtSession.NXT.SoftMigration.Enabled = $false
+			}
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
