@@ -38,6 +38,23 @@ namespace PSADTNXT.IO
 		}
 
 		/// <summary>
+		/// Gets the name to use for a <see cref="PSADT.ProcessManagement.ProcessDefinition"/>.
+		/// Rooted paths are returned unchanged, as PSADT matches them against the full image path (including the extension).
+		/// Any other value is reduced to its executable name via <see cref="GetExecutableName(string)"/>, as PSADT matches it against the process name.
+		/// </summary>
+		/// <param name="fileName">The full path or name of the process.</param>
+		/// <returns>The full path if rooted; otherwise the executable name without its extension.</returns>
+		public static string GetProcessDefinitionName(string fileName)
+		{
+			if (string.IsNullOrWhiteSpace(fileName))
+			{
+				throw new ArgumentException("File name cannot be null or whitespace.", nameof(fileName));
+			}
+
+			return Path.IsPathRooted(fileName) ? fileName : GetExecutableName(fileName);
+		}
+
+		/// <summary>
 		/// Determines whether the given path is a valid file name (i.e., it does not contain any invalid file name characters or directory separators).
 		/// </summary>
 		/// <param name="path">The path to validate.</param>
@@ -45,6 +62,45 @@ namespace PSADTNXT.IO
 		public static bool IsFileName(string path)
 		{
 			return !(path.IndexOfAny(_invalidFileNameChars) >= 0);
+		}
+
+		/// <summary>
+		/// Determines whether the given path is a valid file name (i.e., it does not contain any invalid file name characters or directory separators).
+		/// </summary>
+		/// <param name="path">The path to validate.</param>
+		/// <param name="allowWildcards">Whether the wildcard characters '*' and '?' are allowed.</param>
+		/// <returns>True if the path is a valid file name; otherwise, false.</returns>
+		public static bool IsFileName(string path, bool allowWildcards)
+		{
+			return IsFileName(allowWildcards ? path.Replace('*', '_').Replace('?', '_') : path);
+		}
+
+		/// <summary>
+		/// Determines whether the given value is a process name (e.g. "foo" or "foo.exe") or a rooted path to a process image (e.g. "C:\Apps\foo.exe").
+		/// Relative paths and paths with environment variables are not allowed, as they cannot be matched (PSADT does not expand them either).
+		/// </summary>
+		/// <param name="name">The value to validate.</param>
+		/// <param name="allowWildcards">Whether the wildcard characters '*' and '?' are allowed, in the name as well as in any part of a rooted path.</param>
+		/// <returns>True if the value is a process name or a rooted path; otherwise, false.</returns>
+		public static bool IsProcessNameOrRootedPath(string name, bool allowWildcards)
+		{
+			if (string.IsNullOrWhiteSpace(name))
+			{
+				return false;
+			}
+
+			if (!Path.IsPathRooted(name))
+			{
+				return IsFileName(name, allowWildcards);
+			}
+
+			if (ContainsInvalidPathChars(name) || (!allowWildcards && name.IndexOfAny(['*', '?']) >= 0))
+			{
+				return false;
+			}
+
+			var fileName = Path.GetFileName(name);
+			return !string.IsNullOrWhiteSpace(fileName) && IsFileName(fileName, allowWildcards);
 		}
 
 		/// <summary>
