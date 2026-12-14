@@ -69,7 +69,6 @@
 				# The uninstaller may differ from the installer, so the method is resolved from the installed application, if there is exactly one.
 				[System.Collections.Hashtable]$uninstallMethodParams = @{
 					Model            = $installerModel
-					DeploymentMethod = $adtSession.NXT.Install.Method
 				}
 				[PSADT.Types.InstalledApplication[]]$installedApplications = @(Get-NXTApplication -Criteria $adtSession.NXT.Detection.Criteria)
 				if ($installedApplications.Length -eq 1) {

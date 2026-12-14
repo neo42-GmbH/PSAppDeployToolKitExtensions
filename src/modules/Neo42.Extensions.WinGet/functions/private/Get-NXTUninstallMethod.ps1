@@ -7,7 +7,8 @@
 	The method is resolved in the following order:
 	1. The installed application, if its type can be identified (MSI, AppX, Burn, Inno Setup, Nullsoft).
 	2. The installer type of the AppsAndFeatures entries in the WinGet manifest, if all entries agree on one type.
-	3. The deployment method of the installer.
+	3. Setup, which uses the registered uninstall string as it is.
+	Installers like Nullsoft, Inno Setup or BitRock run a script that may register any uninstaller (e.g. a regsvr32.exe call), so their method is not used as fallback.
 	.PARAMETER Model
 	The WinGet manifest model.
 	.PARAMETER DeploymentMethod
@@ -21,9 +22,6 @@
 		[Parameter(Mandatory)]
 		[PSADTNXT.WinGet.Configuration.WinGetConfigModel]
 		$Model,
-		[Parameter(Mandatory)]
-		[PSADTNXT.Deployment.DeploymentMethod]
-		$DeploymentMethod,
 		[AllowNull()]
 		[PSADT.Types.InstalledApplication]
 		$Application
@@ -71,8 +69,8 @@
 				return $entryMethod
 			}
 
-			Write-ADTLogEntry -Message "Using the [$DeploymentMethod] uninstall method of the installer."
-			return $DeploymentMethod
+			Write-ADTLogEntry -Message 'The uninstall method could not be identified. Using the [Setup] method.'
+			return [PSADTNXT.Deployment.DeploymentMethod]::Setup
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_
