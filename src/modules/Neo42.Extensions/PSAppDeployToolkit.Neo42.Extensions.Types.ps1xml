@@ -62,6 +62,13 @@ It is used to define custom types and their members for PowerShell objects.
 				</GetScriptBlock>
 			</ScriptProperty>
 			<ScriptProperty>
+				<Name>DeploymentMethod</Name>
+				<GetScriptBlock>
+					$method = [PSADTNXT.Extensions.NxtPsadtExtensions]::GetDeploymentMethod($this)
+					if ($null -ne $method) { $method } else { [PSADTNXT.Deployment.DeploymentMethod]::Setup }
+				</GetScriptBlock>
+			</ScriptProperty>
+			<ScriptProperty>
 				<Name>HiddenByPackage</Name>
 				<GetScriptBlock>
 					[PSADTNXT.Extensions.NxtPsadtExtensions]::IsHiddenByPackage($this)

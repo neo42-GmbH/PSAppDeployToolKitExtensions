@@ -32,27 +32,12 @@
 	process {
 		try {
 			# The installed application is the most reliable source, if its type can be identified
-			if ($Application) {
-				[System.Nullable[PSADTNXT.Deployment.DeploymentMethod]]$applicationMethod = if ($Application.WindowsInstaller) {
-					[PSADTNXT.Deployment.DeploymentMethod]::MSI
-				}
-				elseif ($Application.Store -eq [PSADTNXT.Application.ApplicationStore]::AppX) {
-					[PSADTNXT.Deployment.DeploymentMethod]::AppX
-				}
-				elseif ($Application.BurnInstaller) {
-					[PSADTNXT.Deployment.DeploymentMethod]::Burn
-				}
-				elseif ($Application.InnoSetupInstaller) {
-					[PSADTNXT.Deployment.DeploymentMethod]::InnoSetup
-				}
-				elseif ($Application.NullsoftInstaller) {
-					[PSADTNXT.Deployment.DeploymentMethod]::Nullsoft
-				}
-
-				if ($null -ne $applicationMethod) {
-					Write-ADTLogEntry -Message "Using the [$applicationMethod] uninstall method based on the installed application [$($Application.DisplayName)]."
-					return $applicationMethod
-				}
+			# The DeploymentMethod property is not used, because its fallback to Setup would hide that the type is unknown
+			if ($Application -and
+				$null -ne ([System.Nullable[PSADTNXT.Deployment.DeploymentMethod]]$applicationMethod = [PSADTNXT.Extensions.NxtPsadtExtensions]::GetDeploymentMethod($Application))
+			) {
+				Write-ADTLogEntry -Message "Using the [$applicationMethod] uninstall method based on the installed application [$($Application.DisplayName)]."
+				return $applicationMethod
 			}
 
 			# The manifest declares the installer type of the AppsAndFeatures entries, if it differs from the installer

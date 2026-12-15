@@ -9,6 +9,9 @@ Describe 'Get-NXTApplication' {
 			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterApplication64'; Values = @{ DisplayName = 'neo42 Pester Application 64'; DisplayVersion = '1.0.0' } }
 			@{ View = [Microsoft.Win32.RegistryView]::Registry32; KeyName = 'NxtPesterApplication32'; Values = @{ DisplayName = 'neo42 Pester Application 32'; DisplayVersion = '2.0.0' } }
 			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = $packageGuid; Values = @{ DisplayName = 'neo42 Pester Package'; DisplayVersion = '3.0.0'; neoRegPackagesKeyRef = "SOFTWARE\NxtPesterApplicationPackages\$packageGuid" } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterMsi'; Values = @{ DisplayName = 'neo42 Pester MSI'; WindowsInstaller = 1 } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterBurn'; Values = @{ DisplayName = 'neo42 Pester Burn'; BundleCachePath = 'C:\NxtPesterBurn\setup.exe'; EngineVersion = '3.14.0.0' } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterInno_is1'; Values = @{ DisplayName = 'neo42 Pester Inno' } }
 		)
 
 		function Remove-MockApplication {
@@ -68,6 +71,19 @@ Describe 'Get-NXTApplication' {
 
 		It 'Should return nothing for a non-existing identifier' {
 			Get-NXTApplication -Identifier 'NxtPesterApplicationMissing' | Should -BeNullOrEmpty
+		}
+	}
+
+	Context 'When using the DeploymentMethod property' {
+		It 'Should return <Method> for the application <Identifier>' -ForEach @(
+			@{ Identifier = 'NxtPesterMsi'; Method = 'MSI' }
+			@{ Identifier = 'NxtPesterBurn'; Method = 'Burn' }
+			@{ Identifier = 'NxtPesterInno_is1'; Method = 'InnoSetup' }
+			@{ Identifier = 'NxtPesterApplication64'; Method = 'Setup' }
+		) {
+			$result = (Get-NXTApplication -Identifier $Identifier).DeploymentMethod
+			$result | Should -BeOfType ([PSADTNXT.Deployment.DeploymentMethod])
+			$result | Should -Be $Method
 		}
 	}
 

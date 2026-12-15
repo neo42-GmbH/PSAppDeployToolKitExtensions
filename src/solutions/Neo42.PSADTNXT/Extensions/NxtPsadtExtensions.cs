@@ -11,6 +11,7 @@ using Microsoft.Win32;
 using PSADT.ProcessManagement;
 using PSADT.Types;
 using PSADTNXT.Application;
+using PSADTNXT.Deployment;
 using PSADTNXT.Package;
 using PSADTNXT.Shell;
 
@@ -271,6 +272,26 @@ namespace PSADTNXT.Extensions
 			{
 				return false;
 			}
+		}
+
+		/// <summary>
+		/// Gets the deployment method matching the installer technology of the application.
+		/// The Nullsoft check is last, because it may have to read the uninstaller file.
+		/// </summary>
+		/// <returns>The deployment method, or <see langword="null"/> if the installer technology cannot be identified.</returns>
+		public static DeploymentMethod? GetDeploymentMethod(this InstalledApplication application)
+		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
+			return application.WindowsInstaller ? DeploymentMethod.MSI
+				: application.GetApplicationStore() == ApplicationStore.AppX ? DeploymentMethod.AppX
+				: application.IsBurnInstaller() ? DeploymentMethod.Burn
+				: application.IsInnoSetupInstaller() ? DeploymentMethod.InnoSetup
+				: application.IsNullsoftInstaller() ? DeploymentMethod.Nullsoft
+				: null;
 		}
 
 		/// <summary>
