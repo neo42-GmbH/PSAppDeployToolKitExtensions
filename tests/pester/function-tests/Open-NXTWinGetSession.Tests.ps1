@@ -108,8 +108,8 @@ Describe 'Open-NXTWinGetSession' {
 			}
 
 			function Open-TestSession {
-				param ([System.String]$Switches, [System.String]$Method = 'Setup', [System.String]$Arguments, [System.Boolean]$Defaults = $true, [System.String]$Location)
-				[System.IO.File]::WriteAllText($configPath, "{ `"PackageName`": `"lessmsi`", `"Publisher`": `"Scott Willeke`", `"InstallerSwitches`": $Switches }")
+				param ([System.String]$Switches, [System.String]$Method = 'Setup', [System.String]$Arguments, [System.Boolean]$Defaults = $true, [System.String]$Location, [System.String]$Required = 'false')
+				[System.IO.File]::WriteAllText($configPath, "{ `"PackageName`": `"lessmsi`", `"Publisher`": `"Scott Willeke`", `"InstallLocationRequired`": $Required, `"InstallerSwitches`": $Switches }")
 				$adtSession.NXT.InstallLocation = if ($Location) { $Location } else { $null }
 				$adtSession.NXT.Install.Method = $Method
 				$adtSession.NXT.Install.Arguments = $Arguments
@@ -141,8 +141,8 @@ Describe 'Open-NXTWinGetSession' {
 			@{ Method = 'InnoSetup'; Arguments = '/TASKS=x'; Switches = '{ "Custom": "/ALLUSERS" }'; Expected = '/ALLUSERS /TASKS=x'; ExpectedDefaults = $true }
 			# Values are not expanded by PowerShell
 			@{ Method = 'MSI'; Arguments = ''; Switches = '{ "Custom": "NAME=$HOME" }'; Expected = 'NAME=$HOME'; ExpectedDefaults = $true }
-			# These switches do not apply to an installation
-			@{ Method = 'Setup'; Arguments = ''; Switches = '{ "Interactive": "/i", "Upgrade": "update", "Repair": "/r" }'; Expected = ''; ExpectedDefaults = $true }
+			# Other switches of the manifest are ignored and the upgrade switch does not apply to an installation
+			@{ Method = 'Setup'; Arguments = ''; Switches = '{ "Interactive": "/i", "InstallLocation": "/D=<INSTALLPATH>", "Upgrade": "update", "Repair": "/r", "Custom": "/x" }'; Expected = '/x'; ExpectedDefaults = $true }
 			@{ Method = 'Setup'; Arguments = '/S'; Switches = 'null'; Expected = '/S'; ExpectedDefaults = $true }
 			# There is no installer to pass the switches to
 			@{ Method = 'Copy'; Arguments = ''; Switches = '{ "Custom": "/ALLUSERS" }'; Expected = ''; ExpectedDefaults = $true }
@@ -158,12 +158,29 @@ Describe 'Open-NXTWinGetSession' {
 			$adtSession.NXT.Install.Defaults | Should -BeFalse
 		}
 
-		It 'Should only set the install location if the package configuration defines it' {
-			[System.String]$switches = '{ "Silent": "/S", "InstallLocation": "/D=<INSTALLPATH>" }'
-			Open-TestSession -Switches $switches
-			$adtSession.NXT.Install.Arguments | Should -BeExactly '/S'
-			Open-TestSession -Switches $switches -Location "$rootPath\My App\"
-			$adtSession.NXT.Install.Arguments | Should -BeExactly "/S /D=$rootPath\My App"
+		It 'Should use the arguments [<Expected>] for <Method> if the install location is required: <Required>' -ForEach @(
+			@{ Method = 'Setup'; Required = 'true'; Switches = '{ "Silent": "/S", "InstallLocation": "/path \"<INSTALLPATH>\"", "Custom": "/x" }'; Expected = '/S /x /path "C:\My App"' }
+			@{ Method = 'Setup'; Required = 'false'; Switches = '{ "Silent": "/S", "InstallLocation": "/path \"<INSTALLPATH>\"" }'; Expected = '/S' }
+			@{ Method = 'Setup'; Required = 'null'; Switches = '{ "Silent": "/S", "InstallLocation": "/path \"<INSTALLPATH>\"" }'; Expected = '/S' }
+			@{ Method = 'MSI'; Required = 'true'; Switches = '{ "InstallLocation": "INSTALLDIR=\"<INSTALLPATH>\"" }'; Expected = 'INSTALLDIR="C:\My App"' }
+			# The common switch of the installer type is used if the manifest does not define one
+			@{ Method = 'MSI'; Required = 'true'; Switches = 'null'; Expected = 'TARGETDIR="C:\My App"' }
+			@{ Method = 'Burn'; Required = 'true'; Switches = 'null'; Expected = 'TARGETDIR="C:\My App"' }
+			@{ Method = 'InnoSetup'; Required = 'true'; Switches = 'null'; Expected = '/DIR="C:\My App"' }
+			@{ Method = 'Nullsoft'; Required = 'true'; Switches = '{ "Custom": "/x" }'; Expected = '/x /D=C:\My App' }
+			@{ Method = 'Setup'; Required = 'true'; Switches = '{ "Silent": "/S" }'; Expected = '/S' }
+		) {
+			Open-TestSession -Method $Method -Switches $Switches -Required $Required -Location 'C:\My App\'
+			$adtSession.NXT.Install.Arguments | Should -BeExactly $Expected
+		}
+
+		It 'Should fail if a required install location is missing in the package configuration' {
+			{ Open-TestSession -Switches '{ "Silent": "/S" }' -Required 'true' } | Should -Throw -ErrorId 'InstallLocationNotSpecified*'
+		}
+
+		It 'Should not require the install location if the package configuration replaces the default arguments' {
+			Open-TestSession -Switches '{ "Silent": "/S" }' -Required 'true' -Arguments '/custom' -Defaults $false
+			$adtSession.NXT.Install.Arguments | Should -BeExactly '/custom'
 		}
 
 		It 'Should only set the log file if the toolkit does not set its own for [<Method>]' -ForEach @(
@@ -178,9 +195,9 @@ Describe 'Open-NXTWinGetSession' {
 		}
 
 		It 'Should use the arguments [<Expected>] if <Description>' -ForEach @(
-			@{ Description = 'an older version is installed'; Status = 'Update'; Registered = $true; Changed = $null; Expected = '/S --remove-first /D=C:\App' }
-			@{ Description = 'the older version was uninstalled'; Status = 'Update'; Registered = $false; Changed = $null; Expected = '/S /D=C:\App' }
-			@{ Description = 'the same version is installed'; Status = 'Equal'; Registered = $true; Changed = $null; Expected = '/S /D=C:\App' }
+			@{ Description = 'an older version is installed'; Status = 'Update'; Registered = $true; Changed = $null; Expected = '/S --remove-first' }
+			@{ Description = 'the older version was uninstalled'; Status = 'Update'; Registered = $false; Changed = $null; Expected = '/S' }
+			@{ Description = 'the same version is installed'; Status = 'Equal'; Registered = $true; Changed = $null; Expected = '/S' }
 			@{ Description = 'the package script changed the arguments'; Status = 'Update'; Registered = $true; Changed = '/custom'; Expected = '/custom' }
 		) {
 			[System.String]$keyName = "NxtUpgradeTest_$([System.Guid]::NewGuid().ToString('N'))"
@@ -188,7 +205,7 @@ Describe 'Open-NXTWinGetSession' {
 			try {
 				$null = New-Item -Path $keyPath
 				$null = New-ItemProperty -Path $keyPath -Name 'DisplayName' -Value $keyName
-				Open-TestSession -Switches '{ "Silent": "/S", "Upgrade": "--remove-first", "InstallLocation": "/D=<INSTALLPATH>" }' -Location 'C:\App'
+				Open-TestSession -Switches '{ "Silent": "/S", "Upgrade": "--remove-first" }'
 				$adtSession.NXT.Detection.Application = Get-NXTApplication -Identifier $keyName | Select-Object -First 1
 				$adtSession.NXT.Detection.IsInstalled = $true
 				$adtSession.NXT.Detection.VersionStatus = $Status

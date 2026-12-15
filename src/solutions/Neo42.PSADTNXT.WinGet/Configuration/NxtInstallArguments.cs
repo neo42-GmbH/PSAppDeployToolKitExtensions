@@ -26,8 +26,11 @@ namespace PSADTNXT.WinGet.Configuration
 		/// <summary>The log file to use.</summary>
 		public string? LogPath { get; set; }
 
-		/// <summary>The install location to use. Without it, the installer uses its default.</summary>
+		/// <summary>The install location to pass to the installer. Only set it if the installer requires an install location.</summary>
 		public string? InstallLocation { get; set; }
+
+		/// <summary>The install location switch to use if the manifest does not define one.</summary>
+		public string? DefaultInstallLocationSwitch { get; set; }
 
 		/// <summary>The additional arguments of the package configuration.</summary>
 		public string? PackageArguments { get; set; }
@@ -70,10 +73,15 @@ namespace PSADTNXT.WinGet.Configuration
 			// Has to be the last argument for Nullsoft installers
 			if (!string.IsNullOrWhiteSpace(InstallLocation))
 			{
-				Add(arguments, _switches.InstallLocation);
+				Add(arguments, string.IsNullOrEmpty(_switches.InstallLocation) ? DefaultInstallLocationSwitch : _switches.InstallLocation);
 			}
 
 			return ReplaceToken(ReplaceToken(string.Join(" ", arguments), "<LOGPATH>", LogPath), "<INSTALLPATH>", InstallLocation?.TrimEnd('\\'));
+		}
+
+		private static string ReplaceToken(string arguments, string token, string? value)
+		{
+			return string.IsNullOrWhiteSpace(value) ? arguments : arguments.Replace(token, value);
 		}
 
 		private static void Add(List<string> arguments, string? value)
@@ -90,11 +98,6 @@ namespace PSADTNXT.WinGet.Configuration
 			return !string.IsNullOrWhiteSpace(arguments) && !string.IsNullOrWhiteSpace(value) &&
 				$" {arguments} ".IndexOf($" {value!.Trim()} ", StringComparison.OrdinalIgnoreCase) >= 0;
 #pragma warning restore CA2249
-		}
-
-		private static string ReplaceToken(string arguments, string token, string? value)
-		{
-			return string.IsNullOrWhiteSpace(value) ? arguments : arguments.Replace(token, value);
 		}
 	}
 }

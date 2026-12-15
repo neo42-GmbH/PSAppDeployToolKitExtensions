@@ -35,6 +35,11 @@ namespace PSADTNXT.WinGet.Configuration
 		/// <summary>The Apps &amp; Features entries of the installer. Origin: installer manifest, <c>AppsAndFeaturesEntries</c>.</summary>
 		public List<AppsAndFeaturesEntryModel>? AppsAndFeaturesEntries { get; set; }
 
+		/// <summary>
+		/// Whether the installer requires an install location. The path is defined by the package configuration. Origin: installer manifest, <c>InstallLocationRequired</c>.
+		/// </summary>
+		public bool? InstallLocationRequired { get; set; }
+
 		/// <summary>The switches of the installer. Origin: installer manifest, <c>InstallerSwitches</c>.</summary>
 		public InstallerSwitchesModel? InstallerSwitches { get; set; }
 
