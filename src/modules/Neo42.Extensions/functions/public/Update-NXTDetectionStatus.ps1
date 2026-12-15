@@ -61,7 +61,7 @@
 				}
 			}
 			else {
-				Write-ADTLogEntry -Message 'No application detection configured in session. Relying solely on existing (custom) detection status.'
+				Write-ADTLogEntry -Message 'No application detection configured in session. Relying solely on existing (custom) detection status.' -DebugMessage
 			}
 		}
 		catch {
