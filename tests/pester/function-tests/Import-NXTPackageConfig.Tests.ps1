@@ -35,6 +35,35 @@ Describe 'Import-NXTPackageConfig' {
 		Remove-Item -LiteralPath $rootPath -Recurse -Force -ErrorAction SilentlyContinue
 	}
 
+	Context 'When importing the version match mode of a PSD1 configuration' {
+		BeforeAll {
+			function Import-Psd1Config {
+				param (
+					[System.String]
+					$Detection
+				)
+				[System.String]$directory = [System.IO.Path]::Combine($rootPath, 'psd1')
+				$null = [System.IO.Directory]::CreateDirectory($directory)
+				[System.IO.File]::WriteAllText("$directory\neo42PackageConfig.psd1", "@{ ConfigVersion = '2025.12.01.0'; Package = @{ GUID = '{42000000-0000-0000-0000-0000000000B2}'; Vendor = 'neo42'; Name = 'Pester'; Version = '1.0' }; Detection = @{ Enabled = `$true; $Detection } }")
+				InModuleScope -ModuleName 'PSAppDeployToolkit.Neo42.Extensions' -Parameters @{ Directory = $directory } -ScriptBlock {
+					Import-NXTPackageConfig -ScriptDirectory $Directory -SetupCfg (Get-ADTSession).NXT.SetupCfg
+				}
+			}
+		}
+
+		It 'Should read [<Detection>] as <Expected>' -ForEach @(
+			@{ Detection = ''; Expected = 'Exact' }
+			@{ Detection = "VersionMatchMode = 'Exact'"; Expected = 'Exact' }
+			@{ Detection = "VersionMatchMode = 'TargetPrecision'"; Expected = 'TargetPrecision' }
+		) {
+			(Import-Psd1Config -Detection $Detection).Detection.VersionMatchMode | Should -Be ([PSADTNXT.Application.VersionMatchMode]$Expected)
+		}
+
+		It 'Should throw for an unknown mode' {
+			{ Import-Psd1Config -Detection "VersionMatchMode = 'Unknown'" } | Should -Throw
+		}
+	}
+
 	Context 'When translating a legacy configuration with quotes' {
 		It 'Should exclude the package entry from the detection if vendor and name are [<Name>]' -ForEach @(
 			@{ Name = 'Tool' }

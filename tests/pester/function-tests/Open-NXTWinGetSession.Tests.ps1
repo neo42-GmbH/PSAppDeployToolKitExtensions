@@ -22,6 +22,7 @@ Describe 'Open-NXTWinGetSession' {
 			UninstallDefault = $adtSession.NXT.Uninstall.Defaults
 			DetectionEnabled = $adtSession.NXT.Detection.Enabled
 			Criteria         = $adtSession.NXT.Detection.Criteria
+			VersionMatchMode = $adtSession.NXT.Detection.VersionMatchMode
 			SoftMigration    = $adtSession.NXT.SoftMigration.Enabled
 		}
 	}
@@ -47,6 +48,7 @@ Describe 'Open-NXTWinGetSession' {
 		$adtSession.NXT.Uninstall.Defaults = $original.UninstallDefault
 		$adtSession.NXT.Detection.Enabled = $original.DetectionEnabled
 		$adtSession.NXT.Detection.Criteria = $original.Criteria
+		$adtSession.NXT.Detection.VersionMatchMode = $original.VersionMatchMode
 		$adtSession.NXT.SoftMigration.Enabled = $original.SoftMigration
 		$scriptField.SetValue($adtSession.NXT, $originalScript)
 		Remove-Item -LiteralPath $rootPath -Recurse -Force -ErrorAction SilentlyContinue
@@ -83,6 +85,7 @@ Describe 'Open-NXTWinGetSession' {
 			InModuleScope -ModuleName 'PSAppDeployToolkit.Neo42.Extensions.WinGet' -ScriptBlock { Open-NXTWinGetSession }
 			$adtSession.NXT.Install.Target | Should -Be 'setup.exe'
 			$adtSession.NXT.Uninstall.Target | Should -BeNullOrEmpty
+			$adtSession.NXT.Detection.VersionMatchMode | Should -Be ([PSADTNXT.Application.VersionMatchMode]::TargetPrecision)
 		}
 	}
 

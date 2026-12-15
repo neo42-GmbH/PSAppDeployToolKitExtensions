@@ -445,8 +445,31 @@ namespace PSADTNXT.Application
 
 		private int CompareTo(NxtVersion other)
 		{
+			return CompareTo(other, VersionMatchMode.Exact);
+		}
+
+		/// <summary>
+		/// Compares this version with a target version.
+		/// </summary>
+		/// <param name="other">The target version.</param>
+		/// <param name="matchMode">Defines which parts of the versions are compared. The order of the operands matters for <see cref="VersionMatchMode.TargetPrecision"/>.</param>
+		/// <returns>A negative value if this version is lower, 0 if it matches and a positive value if it is higher than the target version.</returns>
+		public int CompareTo(NxtVersion other, VersionMatchMode matchMode)
+		{
+			if (other is null)
+			{
+				return 1;
+			}
+
+			var onlySpecified = matchMode == VersionMatchMode.TargetPrecision;
+
 			int CompareVersionPart(int left, int right)
 			{
+				if (onlySpecified && right == -1)
+				{
+					return 0;
+				}
+
 				// Treat -1 as 0 for comparison purposes
 				var leftValue = left == -1 ? 0 : left;
 				var rightValue = right == -1 ? 0 : right;
@@ -482,7 +505,7 @@ namespace PSADTNXT.Application
 				return 1;
 			}
 
-			if (IsPreRelease && !other.IsPreRelease)
+			if (IsPreRelease && !other.IsPreRelease && !onlySpecified)
 			{
 				return -1;
 			}
@@ -497,7 +520,9 @@ namespace PSADTNXT.Application
 				}
 			}
 
-			return CompareLabel(Build, other.Build);
+			return onlySpecified && other.Build.Length == 0
+				? 0
+				: CompareLabel(Build, other.Build);
 		}
 
 		/// <summary>

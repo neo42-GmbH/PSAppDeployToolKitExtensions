@@ -48,6 +48,9 @@
 			if (($adtSession.NXT.Detection.Enabled = Test-NXTDetectableApplication -DeploymentMethod $adtSession.NXT.Install.Method)) {
 				$adtSession.NXT.Detection.Criteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method
 
+				# The version of the manifest is often less precise than the registered one (e.g. '8.20.1' and '8.20.1.4711'), so only compare what it specifies
+				$adtSession.NXT.Detection.VersionMatchMode = [PSADTNXT.Application.VersionMatchMode]::TargetPrecision
+
 				# Like WinGet, use the DisplayVersion of the manifest as the expected installed version, if all entries agree on one version.
 				[PSADTNXT.Application.NxtVersion[]]$displayVersions = @(
 					foreach ($entry in $installerModel.AppsAndFeaturesEntries) {

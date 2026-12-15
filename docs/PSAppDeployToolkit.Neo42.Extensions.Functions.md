@@ -1067,6 +1067,7 @@ Compare two versions with extended support for different version formats.
 Compare-NXTVersion
     [-Version] <string>
     [-Target] <string>
+    [-VersionMatchMode <VersionMatchMode>]
     [<CommonParameters>]
 ```
 
@@ -1090,6 +1091,14 @@ Compare-NXTVersion -Version '1.2.3.4' -Target '4.3.2.1'
 ```
 
 Will return [PSADTNXT.Application.VersionCompareResult]::Update.
+
+#### Example 2
+
+```PowerShell
+Compare-NXTVersion -Version '8.20.1.4711' -Target '8.20.1' -VersionMatchMode TargetPrecision
+```
+
+Will return [PSADTNXT.Application.VersionCompareResult]::Equal, as the target does not specify a fourth part.
 
 ### INPUTS
 
@@ -1126,6 +1135,22 @@ The target version to compare against.
 |Position:|1|
 |Default value:|None|
 |Required:|True|
+|Accept pipeline input:|False|
+|Accept wildcard characters:|False|
+
+#### -VersionMatchMode
+
+Defines which parts of the versions are compared.
+- `Exact`: All parts and labels are compared. Missing parts are treated as 0.
+- `TargetPrecision`: Only the parts and labels that are specified by the target version are compared.
+
+|Property|Value|
+|:---|:---|
+|Type:|VersionMatchMode|
+|Enum values:|Exact, TargetPrecision|
+|Position:|Named|
+|Default value:|Exact|
+|Required:|False|
 |Accept pipeline input:|False|
 |Accept wildcard characters:|False|
 

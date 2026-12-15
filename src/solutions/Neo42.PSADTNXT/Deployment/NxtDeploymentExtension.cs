@@ -215,6 +215,7 @@ namespace PSADTNXT.Deployment
 			{
 				Enabled = config.Detection?.Enabled ?? false,
 				Hide = config.Detection?.Hide ?? true,
+				VersionMatchMode = config.Detection?.VersionMatchMode ?? VersionMatchMode.Exact,
 				TargetVersion = config.Detection?.UsePackageVersion == true
 					? new(config.Package.Version)
 					: !string.IsNullOrWhiteSpace(config.Detection?.Version)
