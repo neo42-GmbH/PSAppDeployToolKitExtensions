@@ -93,8 +93,18 @@ Describe 'Install-NXTApplication' {
 
 		It 'Should throw when criteria is specified but the application was not installed' {
 			{
-				Install-NXTApplication -Target $installation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ErrorAction Stop
+				Install-NXTApplication -Target $installation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ValidationTimeout 1 -ErrorAction Stop
 			} | Should -Throw
+		}
+
+		It 'Should wait for an application that is registered after the installer has finished' {
+			# The installer returns immediately, while the application is registered by another process about 7 seconds later
+			$null = Start-Process -FilePath $installation.Target -ArgumentList ($installation.Arguments -replace '^/c ', '/c ping -n 8 127.0.0.1 >nul & ') -WindowStyle Hidden
+			[System.Diagnostics.Stopwatch]$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $installation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ErrorAction Stop
+			$result.ExitCode | Should -Be 0
+			$stopwatch.Elapsed.TotalSeconds | Should -BeGreaterThan 5
+			$stopwatch.Elapsed.TotalSeconds | Should -BeLessThan 30
 		}
 
 		It 'Should treat custom success exit codes as success' {

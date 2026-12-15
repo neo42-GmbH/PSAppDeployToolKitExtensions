@@ -3783,6 +3783,7 @@ Install-NXTApplication
     [-CacheDirectory <string>]
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-SuccessExitCodes <int[]>]
     [-RebootExitCodes <int[]>]
     [-ExitOnProcessFailure]
@@ -3803,6 +3804,7 @@ Install-NXTApplication
     [-CacheDirectory <string>]
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-NoCache]
     [<CommonParameters>]
 ```
@@ -3960,6 +3962,19 @@ Optional awaiter objects that should be evaluated post installation.
 |Type:|INxtAwaiter[]|
 |Position:|Named|
 |Default value:|None|
+|Required:|False|
+|Accept pipeline input:|False|
+|Accept wildcard characters:|False|
+
+#### -ValidationTimeout
+
+The maximum time to wait after the installation until the Criteria match an application. The wait ends as soon as an application is found.
+
+|Property|Value|
+|:---|:---|
+|Type:|TimeSpan|
+|Position:|Named|
+|Default value:|00:01:00|
 |Required:|False|
 |Accept pipeline input:|False|
 |Accept wildcard characters:|False|
@@ -7451,6 +7466,7 @@ Uninstall-NXTApplication
     [-CacheDirectory <string>]
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
     [-SuccessExitCodes <int[]>]
     [-RebootExitCodes <int[]>]
@@ -7466,6 +7482,7 @@ Uninstall-NXTApplication
     -IgnoreExitCodes
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
     [-NoCache]
     [<CommonParameters>]
@@ -7477,6 +7494,7 @@ Uninstall-NXTApplication
     [-Package] <NxtRegisteredPackage>
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
     [-SuccessExitCodes <int[]>]
     [-RebootExitCodes <int[]>]
@@ -7496,6 +7514,7 @@ Uninstall-NXTApplication
     [-CacheDirectory <string>]
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
     [-NoCache]
     [<CommonParameters>]
@@ -7511,6 +7530,7 @@ Uninstall-NXTApplication
     [-CacheDirectory <string>]
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
     [-SuccessExitCodes <int[]>]
     [-RebootExitCodes <int[]>]
@@ -7531,6 +7551,7 @@ Uninstall-NXTApplication
     [-CacheDirectory <string>]
     [-WaitForChildProcesses]
     [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
     [-NoCache]
     [<CommonParameters>]
@@ -7748,6 +7769,19 @@ Optional awaiter objects that should be evaluated post uninstallation.
 |Type:|INxtAwaiter[]|
 |Position:|Named|
 |Default value:|None|
+|Required:|False|
+|Accept pipeline input:|False|
+|Accept wildcard characters:|False|
+
+#### -ValidationTimeout
+
+The maximum time to wait after the uninstallation until the application is no longer found. The wait ends as soon as the application is gone.
+
+|Property|Value|
+|:---|:---|
+|Type:|TimeSpan|
+|Position:|Named|
+|Default value:|00:01:00|
 |Required:|False|
 |Accept pipeline input:|False|
 |Accept wildcard characters:|False|

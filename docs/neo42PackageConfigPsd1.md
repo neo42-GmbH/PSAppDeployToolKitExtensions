@@ -325,7 +325,7 @@ Parent: `/Deployment/Installation/`
 | `Awaiters` | hashtable | | | Conditions to wait for after the installer finished. See [Awaiters](#awaiters). |
 | `UserPart` | bool | | `$false` | Run the user part after the installation. An Active Setup entry is created for users logging on later; users that are logged on run it immediately. The user part logic is implemented in the hooks `CustomInstallUserPartBegin` / `CustomInstallUserPartEnd`. |
 
-If [Detection](#detection) has `Criteria`, exactly one matching application must be found within 5 seconds after the installer finished, otherwise the installation fails.
+If [Detection](#detection) has `Criteria`, exactly one matching application must be found within 60 seconds after the installer finished, otherwise the installation fails. After an uninstallation, the application must be gone within the same time. The deployment continues as soon as the condition is met.
 
 #### Uninstallation
 

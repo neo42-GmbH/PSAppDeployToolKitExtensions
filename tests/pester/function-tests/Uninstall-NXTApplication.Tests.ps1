@@ -127,9 +127,20 @@ Describe 'Uninstall-NXTApplication' {
 
 		It 'Should throw when criteria is specified but the application was not removed' {
 			{
-				Uninstall-NXTApplication -Target $uninstallation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ErrorAction Stop
+				Uninstall-NXTApplication -Target $uninstallation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ValidationTimeout 1 -ErrorAction Stop
 			} | Should -Throw
 			Test-MockRegistryKey -Path $applicationKeyPath | Should -BeTrue
+		}
+
+		It 'Should wait for an application that is removed after the uninstaller has finished' {
+			# The uninstaller returns immediately, while the application is removed by another process about 7 seconds later
+			$null = Start-Process -FilePath $uninstallation.Target -ArgumentList ($uninstallation.Arguments -replace '^/c ', '/c ping -n 8 127.0.0.1 >nul & ') -WindowStyle Hidden
+			[System.Diagnostics.Stopwatch]$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+			[PSADT.ProcessManagement.ProcessResult]$result = Uninstall-NXTApplication -Target $uninstallation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ErrorAction Stop
+			$result.ExitCode | Should -Be 0
+			$stopwatch.Elapsed.TotalSeconds | Should -BeGreaterThan 5
+			$stopwatch.Elapsed.TotalSeconds | Should -BeLessThan 30
+			Test-MockRegistryKey -Path $applicationKeyPath | Should -BeFalse
 		}
 
 		It 'Should treat custom success exit codes as success' {
@@ -215,7 +226,7 @@ Describe 'Uninstall-NXTApplication' {
 		It 'Should replace the arguments of the uninstall string with the argument list' {
 			# reg.exe /? exits with 0 without removing anything, so the application must still be found afterwards
 			{
-				Uninstall-NXTApplication -Application $application -ArgumentList '/?' -ErrorAction Stop
+				Uninstall-NXTApplication -Application $application -ArgumentList '/?' -ValidationTimeout 1 -ErrorAction Stop
 			} | Should -Throw
 			Test-MockRegistryKey -Path $applicationKeyPath | Should -BeTrue
 		}

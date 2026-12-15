@@ -40,6 +40,8 @@
 	Instead of only waiting for the main application, include any child process as well.
 	.PARAMETER Awaiter
 	Optional awaiter objects that should be evaluated post uninstallation.
+	.PARAMETER ValidationTimeout
+	The maximum time to wait after the uninstallation until the application is no longer found. The wait ends as soon as the application is gone.
 	.PARAMETER LogFileName
 	The path to the log file ending with a .log extension.
 	This file will reside in the log directory of the ADT session.
@@ -143,6 +145,9 @@
 		[ValidateNotNull()]
 		[PSADTNXT.Deployment.INxtAwaiter[]]
 		$Awaiter,
+		[PSADTNXT.Attributes.NxtTimeSpanTransformation()]
+		[System.TimeSpan]
+		$ValidationTimeout = '00:01:00',
 
 		[PSDefaultValue(Value = 'ID.$deploymentTimestamp.log')]
 		[ValidateScript({ $_ -like '*.log' })]
@@ -488,14 +493,14 @@
 
 			# Validate that the application has been removed
 			if ($Criteria) {
-				[System.DateTime]$endTime = [System.DateTime]::Now.AddSeconds(5)
+				[System.DateTime]$endTime = [System.DateTime]::Now.Add($ValidationTimeout)
 				while (([PSADT.Types.InstalledApplication[]]$remainingApplications = @(Get-NXTApplication -Criteria $Criteria))) {
 					if ($endTime -lt [System.DateTime]::Now) { break }
 					Start-Sleep -Milliseconds 250
 				}
 				if ($remainingApplications.Length -gt 0) {
 					[System.Collections.Hashtable]$errorParams = @{
-						Exception    = [System.InvalidOperationException]::new("Application criteria was provided but [$($remainingApplications.Length)] applications were still found 5s after uninstallation. Must be [0].")
+						Exception    = [System.InvalidOperationException]::new("Application criteria was provided but [$($remainingApplications.Length)] applications were still found [$($ValidationTimeout.TotalSeconds)s] after uninstallation. Must be [0].")
 						Category     = [System.Management.Automation.ErrorCategory]::InvalidResult
 						ErrorId      = 'ApplicationStillInstalled'
 						TargetObject = $Criteria
