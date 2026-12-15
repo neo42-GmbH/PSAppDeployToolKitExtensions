@@ -19,10 +19,18 @@ function Compare-NXTVersion {
 	The version to compare.
 	.PARAMETER Target
 	The target version to compare against.
+	.PARAMETER VersionMatchMode
+	Defines which parts of the versions are compared.
+	- `Exact`: All parts and labels are compared. Missing parts are treated as 0.
+	- `TargetPrecision`: Only the parts and labels that are specified by the target version are compared.
 	.EXAMPLE
 	Compare-NXTVersion -Version '1.2.3.4' -Target '4.3.2.1'
 
 	Will return [PSADTNXT.Application.VersionCompareResult]::Update.
+	.EXAMPLE
+	Compare-NXTVersion -Version '8.20.1.4711' -Target '8.20.1' -VersionMatchMode TargetPrecision
+
+	Will return [PSADTNXT.Application.VersionCompareResult]::Equal, as the target does not specify a fourth part.
 	#>
 	[OutputType([PSADTNXT.Application.VersionCompareResult])]
 	[CmdletBinding()]
@@ -36,7 +44,9 @@ function Compare-NXTVersion {
 		[Alias('TargetVersion')]
 		[AllowEmptyString()]
 		[System.String]
-		$Target
+		$Target,
+		[PSADTNXT.Application.VersionMatchMode]
+		$VersionMatchMode = 'Exact'
 	)
 	begin {
 		Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
@@ -48,7 +58,7 @@ function Compare-NXTVersion {
 			if ([PSADTNXT.Application.NxtVersion]::TryParse($Version, [ref]$versionObj) -and
 				[PSADTNXT.Application.NxtVersion]::TryParse($Target, [ref]$targetObj)
 			) {
-				return [PSADTNXT.Application.VersionCompareResult]$versionObj.CompareTo($targetObj)
+				return [PSADTNXT.Application.VersionCompareResult]$versionObj.CompareTo($targetObj, $VersionMatchMode)
 			}
 			else {
 				# If parsing fails, compare as strings

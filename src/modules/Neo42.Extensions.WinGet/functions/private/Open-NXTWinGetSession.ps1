@@ -48,6 +48,9 @@
 			if (($adtSession.NXT.Detection.Enabled = Test-NXTDetectableApplication -DeploymentMethod $adtSession.NXT.Install.Method)) {
 				$adtSession.NXT.Detection.Criteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method
 
+				# The version of the manifest is often less precise than the registered one (e.g. '8.20.1' and '8.20.1.4711'), so only compare what it specifies
+				$adtSession.NXT.Detection.VersionMatchMode = [PSADTNXT.Application.VersionMatchMode]::TargetPrecision
+
 				# Like WinGet, use the DisplayVersion of the manifest as the expected installed version, if all entries agree on one version.
 				[PSADTNXT.Application.NxtVersion[]]$displayVersions = @(
 					foreach ($entry in $installerModel.AppsAndFeaturesEntries) {
@@ -78,7 +81,28 @@
 				$adtSession.NXT.Uninstall.Defaults = $true
 			}
 			else {
+				# The application is not registered in an application store, so there is nothing to detect.
+				# The criteria of the package configuration have to be removed as well, because they are validated even if the detection is disabled.
+				$adtSession.NXT.Detection.Criteria = $null
 				$adtSession.NXT.SoftMigration.Enabled = $false
+
+				# Portable applications: the package configuration provides the executable as target, but the Copy method expects the destination directory
+				if ($adtSession.NXT.Install.Method -eq [PSADTNXT.Deployment.DeploymentMethod]::Copy) {
+					if (-not $adtSession.NXT.InstallLocation) {
+						[System.Collections.Hashtable]$errorParams = @{
+							Exception         = [System.InvalidOperationException]::new('A portable application requires an install location to be copied to.')
+							Category          = [System.Management.Automation.ErrorCategory]::InvalidData
+							ErrorId           = 'InstallLocationNotSpecified'
+							RecommendedAction = 'Specify the InstallLocation in the package configuration.'
+							TargetObject      = $installerModel
+						}
+						throw (New-ADTErrorRecord @errorParams)
+					}
+
+					$adtSession.NXT.Install.Target = $adtSession.NXT.InstallLocation.FullName
+					$adtSession.NXT.Uninstall.Method = [PSADTNXT.Deployment.DeploymentMethod]::Copy
+					$adtSession.NXT.Uninstall.Target = $adtSession.NXT.InstallLocation.FullName
+				}
 			}
 		}
 		catch {

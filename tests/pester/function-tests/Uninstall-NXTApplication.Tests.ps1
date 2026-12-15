@@ -314,6 +314,44 @@ Describe 'Uninstall-NXTApplication' {
 		}
 	}
 
+	Context 'When using the Copy method' {
+		BeforeEach {
+			[System.String]$rootPath = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), [System.IO.Path]::GetRandomFileName())
+			[System.String]$target = [System.IO.Path]::Combine($rootPath, 'Tool 2.1')
+			$null = [System.IO.Directory]::CreateDirectory("$target\sub")
+			[System.IO.File]::WriteAllText("$target\tool.exe", 'tool')
+			[System.IO.File]::WriteAllText("$target\sub\library.dll", 'library')
+		}
+
+		AfterEach {
+			Remove-Item -LiteralPath $rootPath -Recurse -Force -ErrorAction SilentlyContinue
+		}
+
+		It 'Should remove the directory' {
+			[PSADT.ProcessManagement.ProcessResult]$result = Uninstall-NXTApplication -Target $target -Method Copy
+			$result.ExitCode | Should -Be 0
+			$target | Should -Not -Exist
+		}
+
+		It 'Should succeed if the directory does not exist anymore' {
+			Remove-Item -LiteralPath $target -Recurse -Force
+			[PSADT.ProcessManagement.ProcessResult]$result = Uninstall-NXTApplication -Target $target -Method Copy
+			$result.ExitCode | Should -Be 0
+		}
+
+		It 'Should return an error code if a file is still in use' {
+			[System.IO.FileStream]$lock = [System.IO.File]::Open("$target\tool.exe", [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::None)
+			try {
+				[PSADT.ProcessManagement.ProcessResult]$result = Uninstall-NXTApplication -Target $target -Method Copy -IgnoreExitCodes
+			}
+			finally {
+				$lock.Dispose()
+			}
+			$result.ExitCode | Should -Not -Be 0
+			"$target\tool.exe" | Should -Exist
+		}
+	}
+
 	Context 'When passing invalid parameters' {
 		It 'Should throw with a <Description> target' -ForEach @(
 			@{ Description = 'null'; Value = $null }

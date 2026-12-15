@@ -337,7 +337,8 @@
 			switch ($Method) {
 				([PSADTNXT.Deployment.DeploymentMethod]::Copy) {
 					try {
-						Remove-ADTFolder -Path $Target
+						# Remove-ADTFolder only logs errors by default, e.g. if a file is still in use
+						Remove-ADTFolder -Path $Target -ErrorAction Stop
 						$result = [PSADT.ProcessManagement.ProcessResult]::new(0)
 					}
 					catch {

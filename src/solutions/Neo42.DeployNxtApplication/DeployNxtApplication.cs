@@ -105,7 +105,7 @@ namespace Neo42.DeployNxtApplication
 
 		private static string GetPowerShellArgumentString(string file, IEnumerable<string> args, ExecutionPolicy execPolicy)
 		{
-			return $"-NoP -NoL -NonI -EP {execPolicy} -C \"&{{&'{file.Replace("'", "''")}' "
+			return $"-NoP -NoL -NonI -EP {execPolicy} -C \"&{{&'{CodeGeneration.EscapeSingleQuotedStringContent(file)}' "
 				+ string.Join(" ", args.Select(QuotePowerShellArgument))
 				+ ";exit(@(!$?;gv LASTEXITCODE -va -ea 0)[-1])\"}";
 		}
@@ -118,7 +118,7 @@ namespace Neo42.DeployNxtApplication
 		{
 			return arg.Length > 0 && !arg.Any(c => char.IsWhiteSpace(c) || c is '\'' or '"')
 				? arg
-				: $"'{arg.Replace("'", "''").Replace("\"", "\\\"")}'";
+				: $"'{CodeGeneration.EscapeSingleQuotedStringContent(arg).Replace("\"", "\\\"")}'";
 		}
 
 		private static int ExecutePowerShell(string file, IEnumerable<string> args, ExecutionPolicy execPolicy, string workingDir, bool asAdmin, bool detached)

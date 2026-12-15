@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using PSADTNXT.Application;
 
 namespace PSADTNXT.Deployment.Configuration
 {
@@ -10,6 +11,8 @@ namespace PSADTNXT.Deployment.Configuration
 		public string? Version { get; set; }
 
 		public bool UsePackageVersion { get; set; }
+
+		public VersionMatchMode VersionMatchMode { get; set; } = VersionMatchMode.Exact;
 
 		public bool Hide { get; set; } = true;
 

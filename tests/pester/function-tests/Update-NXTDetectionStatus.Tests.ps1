@@ -5,12 +5,13 @@ Describe 'Update-NXTDetectionStatus' {
 		$adtSession = Get-ADTSession
 		$detection = $adtSession.NXT.Detection
 		$originalDetection = [ordered]@{
-			Enabled       = $detection.Enabled
-			Criteria      = $detection.Criteria
-			TargetVersion = $detection.TargetVersion
-			IsInstalled   = $detection.IsInstalled
-			VersionStatus = $detection.VersionStatus
-			Application   = $detection.Application
+			Enabled          = $detection.Enabled
+			Criteria         = $detection.Criteria
+			TargetVersion    = $detection.TargetVersion
+			VersionMatchMode = $detection.VersionMatchMode
+			IsInstalled      = $detection.IsInstalled
+			VersionStatus    = $detection.VersionStatus
+			Application      = $detection.Application
 		}
 
 		function Reset-Detection {
@@ -114,6 +115,40 @@ Describe 'Update-NXTDetectionStatus' {
 			$detection.TargetVersion = [PSADTNXT.Application.NxtVersion]::new($Target)
 			Update-NXTDetectionStatus
 			$detection.VersionStatus | Should -Be $Expected
+		}
+	}
+
+	Context 'When a version match mode is configured' {
+		It 'Should report <Expected> for the installed version 1.0.0 and target <Target> using <Mode>' -ForEach @(
+			@{ Mode = 'Exact'; Target = '1.0-rc1'; Expected = 'Downgrade' }
+			@{ Mode = 'TargetPrecision'; Target = '1'; Expected = 'Equal' }
+			@{ Mode = 'TargetPrecision'; Target = '2'; Expected = 'Update' }
+		) {
+			$detection.Enabled = $true
+			$detection.Criteria = $singleCriteria
+			$detection.TargetVersion = [PSADTNXT.Application.NxtVersion]::new($Target)
+			$detection.VersionMatchMode = $Mode
+			Update-NXTDetectionStatus
+			$detection.VersionStatus | Should -Be ([PSADTNXT.Application.VersionCompareResult]$Expected)
+		}
+
+		It 'Should ignore the additional parts of the installed version only with TargetPrecision' {
+			$key = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64).OpenSubKey("$uninstallKeyPath\NxtPesterDetectionApp1", $true)
+			try {
+				$key.SetValue('DisplayVersion', 'ad 1.0.0.4711')
+				$detection.Enabled = $true
+				$detection.Criteria = $singleCriteria
+				$detection.TargetVersion = [PSADTNXT.Application.NxtVersion]::new('1.0.0')
+				Update-NXTDetectionStatus
+				$detection.VersionStatus | Should -Be ([PSADTNXT.Application.VersionCompareResult]::Downgrade)
+				$detection.VersionMatchMode = 'TargetPrecision'
+				Update-NXTDetectionStatus
+				$detection.VersionStatus | Should -Be ([PSADTNXT.Application.VersionCompareResult]::Equal)
+			}
+			finally {
+				$key.SetValue('DisplayVersion', '1.0.0')
+				$key.Dispose()
+			}
 		}
 	}
 

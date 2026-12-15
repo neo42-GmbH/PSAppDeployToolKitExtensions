@@ -85,7 +85,7 @@
 			}
 
 			if ($PSBoundParameters.ContainsKey('Name')) {
-				[System.String]$nameFilterText = "[PSADTNXT.Extensions.NxtStringExtensions]::IsMatch(`$_.DisplayName, '$($Name.Replace('''', ''''''))', '$NamePattern', `$true)"
+				[System.String]$nameFilterText = "[PSADTNXT.Extensions.NxtStringExtensions]::IsMatch(`$_.DisplayName, '$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Name))', '$NamePattern', `$true)"
 				$Filter = if ($null -ne $Filter) {
 					[System.Management.Automation.ScriptBlock]::Create($nameFilterText + ' -and ' + $Filter.ToString())
 				}

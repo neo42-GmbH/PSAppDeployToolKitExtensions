@@ -12,6 +12,8 @@ Describe 'Get-NXTApplication' {
 			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterMsi'; Values = @{ DisplayName = 'neo42 Pester MSI'; WindowsInstaller = 1 } }
 			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterBurn'; Values = @{ DisplayName = 'neo42 Pester Burn'; BundleCachePath = 'C:\NxtPesterBurn\setup.exe'; EngineVersion = '3.14.0.0' } }
 			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterInno_is1'; Values = @{ DisplayName = 'neo42 Pester Inno' } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterApostrophe'; Values = @{ DisplayName = "neo42 Pester's App" } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterTypographicApostrophe'; Values = @{ DisplayName = "neo42 Pester$([System.Char]0x2019)s App" } }
 		)
 
 		function Remove-MockApplication {
@@ -129,6 +131,15 @@ Describe 'Get-NXTApplication' {
 
 		It 'Should handle names with quotes' {
 			Get-NXTApplication -Name "neo42 Pester's Application" | Should -BeNullOrEmpty
+		}
+
+		It 'Should return the application for a name with <Description>' -ForEach @(
+			@{ Description = 'an apostrophe'; Name = "neo42 Pester's App" }
+			@{ Description = 'a typographic apostrophe'; Name = "neo42 Pester$([System.Char]0x2019)s App" }
+		) {
+			$result = @(Get-NXTApplication -Name $Name)
+			$result | Should -HaveCount 1
+			$result[0].DisplayName | Should -BeExactly $Name
 		}
 	}
 

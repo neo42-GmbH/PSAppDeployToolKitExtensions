@@ -11,6 +11,8 @@ namespace PSADTNXT.Deployment
 
 		public NxtVersion? TargetVersion { get; set; }
 
+		public VersionMatchMode VersionMatchMode { get; set; } = VersionMatchMode.Exact;
+
 		public bool IsInstalled { get; set; }
 
 		public VersionCompareResult VersionStatus { get; set; } = VersionCompareResult.Equal;

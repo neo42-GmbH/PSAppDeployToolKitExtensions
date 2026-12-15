@@ -189,6 +189,11 @@
 		# -- If both Version and UsePackageVersion are defined, UsePackageVersion takes precedence.
 		UsePackageVersion = $false # @schema type: [boolean], default: false
 
+		# -- Defines which parts of the installed version are compared with the expected version.
+		# -- Exact: All parts and labels are compared. Missing parts are treated as 0.
+		# -- TargetPrecision: Only the parts and labels specified by the expected version are compared, e.g. '8.20.1.4711' and 'ad 8.20.1' match '8.20.1'.
+		VersionMatchMode  = 'Exact' # @schema enum: [Exact, TargetPrecision], default: Exact
+
 		# -- Define wether the main application should be hidden post deployment or not.
 		# -- The store must support hiding applications in order to apply.
 		# -- [Migrated from v3.UninstallKeysToHide]
