@@ -50,6 +50,7 @@ Describe 'Open-NXTWinGetSession' {
 		$adtSession.NXT.Detection.Criteria = $original.Criteria
 		$adtSession.NXT.Detection.VersionMatchMode = $original.VersionMatchMode
 		$adtSession.NXT.SoftMigration.Enabled = $original.SoftMigration
+		$null = $adtSession.NXT.Variables.Remove('PSAppDeployToolkit.Neo42.Extensions.WinGet.Detection')
 		$scriptField.SetValue($adtSession.NXT, $originalScript)
 		Remove-Item -LiteralPath $rootPath -Recurse -Force -ErrorAction SilentlyContinue
 	}
@@ -86,6 +87,9 @@ Describe 'Open-NXTWinGetSession' {
 			$adtSession.NXT.Install.Target | Should -Be 'setup.exe'
 			$adtSession.NXT.Uninstall.Target | Should -BeNullOrEmpty
 			$adtSession.NXT.Detection.VersionMatchMode | Should -Be ([PSADTNXT.Application.VersionMatchMode]::TargetPrecision)
+			# Without criteria, the toolkit relies on the detection status set by the hooks of the module
+			$adtSession.NXT.Detection.Enabled | Should -BeTrue
+			($null -eq $adtSession.NXT.Detection.Criteria) | Should -Be ($_ -ne 'AppX')
 		}
 	}
 

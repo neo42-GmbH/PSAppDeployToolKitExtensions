@@ -46,7 +46,7 @@
 			# Create detection criteria base on manifest information
 			# Set detection criteria if the installer type is detectable in an application store
 			if (($adtSession.NXT.Detection.Enabled = Test-NXTDetectableApplication -DeploymentMethod $adtSession.NXT.Install.Method)) {
-				$adtSession.NXT.Detection.Criteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method
+				[PSADTNXT.Application.NxtApplicationCriteria]$manifestCriteria = ConvertTo-NXTDetectionCriteria -Model $installerModel -DeploymentMethod $adtSession.NXT.Install.Method
 
 				# The version of the manifest is often less precise than the registered one (e.g. '8.20.1' and '8.20.1.4711'), so only compare what it specifies
 				$adtSession.NXT.Detection.VersionMatchMode = [PSADTNXT.Application.VersionMatchMode]::TargetPrecision
@@ -68,10 +68,30 @@
 					Write-ADTLogEntry -Message "The WinGet manifest defines different display versions [$([System.String]::Join(', ', $displayVersions))]. Keeping the configured detection target version [$($adtSession.NXT.Detection.TargetVersion)]."
 				}
 
+				[PSADTNXT.Application.NxtApplicationCriteria]$currentCriteria = $manifestCriteria
+				if ($adtSession.NXT.Install.Method -eq [PSADTNXT.Deployment.DeploymentMethod]::AppX) {
+					# AppX packages are always identified by their family name, so the default detection is sufficient
+					$adtSession.NXT.Detection.Criteria = $manifestCriteria
+				}
+				else {
+					# Without criteria, the toolkit relies on the custom detection status, which is set by the deployment hooks of this module
+					$adtSession.NXT.Detection.Criteria = $null
+					[PSADT.Types.InstalledApplication]$recordedApplication = Import-NXTWinGetCorrelation -ADTSession $adtSession
+					[PSADTNXT.WinGet.Correlation.NxtDetectionState]$state = [PSADTNXT.WinGet.Correlation.NxtDetectionState]::new(
+						[PSADTNXT.WinGet.Correlation.NxtApplicationCorrelator]::new($installerModel, $manifestCriteria, $recordedApplication)
+					)
+					if ($recordedApplication) {
+						$state.ApplicationCriteria = [PSADTNXT.Application.NxtApplicationCriteria]::new($recordedApplication.Store, $recordedApplication.PSChildName)
+					}
+					$currentCriteria = $state.CurrentCriteria
+					$adtSession.NXT.Variables[$script:DetectionVariableName] = $state
+					Register-NXTWinGetCallback
+				}
+
 				# Like WinGet, uninstall the detected application: an empty target resolves the target and arguments from the detected application.
 				# The uninstaller may differ from the installer, so the method is resolved from the installed application, if there is exactly one.
 				[System.Collections.Hashtable]$uninstallMethodParams = @{ Model = $installerModel }
-				[PSADT.Types.InstalledApplication[]]$installedApplications = @(Get-NXTApplication -Criteria $adtSession.NXT.Detection.Criteria)
+				[PSADT.Types.InstalledApplication[]]$installedApplications = @(Get-NXTApplication -Criteria $currentCriteria)
 				if ($installedApplications.Length -eq 1) {
 					$uninstallMethodParams['Application'] = $installedApplications[0]
 				}

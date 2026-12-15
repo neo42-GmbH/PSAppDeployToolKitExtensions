@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -167,16 +168,36 @@ namespace PSADTNXT.WinGet.Text
 		/// <returns>The lower case letters and digits of the relevant words, or an empty string.</returns>
 		public static string NormalizeName(string? name)
 		{
+			var words = SplitName(name, out var sapName);
+			return sapName is not null ? sapName.ToLower(CultureInfo.InvariantCulture) : Finish(words);
+		}
+
+		/// <summary>
+		/// Gets the relevant words of an application name in lower case, e.g. 'Podman Desktop 1.31.0' => 'podman', 'desktop'.
+		/// Corresponds to the WinGet normalization that preserves white space, which WinGet uses to score new applications.
+		/// </summary>
+		/// <param name="name">The application name to normalize.</param>
+		public static string[] GetNameWords(string? name)
+		{
+			var words = SplitName(name, out var sapName);
+			return FinishWords(sapName is not null ? _nonLettersAndDigits.Split(sapName) : words);
+		}
+
+		private static List<string> SplitName(string? name, out string? sapName)
+		{
+			sapName = null;
+			var words = new List<string>();
 			var value = PrepareForValidation(name);
 			if (value.Length == 0)
 			{
-				return value;
+				return words;
 			}
 
 			// SAP Business Objects programs keep their name
 			if (_sapPackage.IsMatch(value))
 			{
-				return value.ToLower(CultureInfo.InvariantCulture);
+				sapName = value;
+				return words;
 			}
 
 			foreach (var architecture in _architectures)
@@ -194,7 +215,6 @@ namespace PSADTNXT.WinGet.Text
 			value = RemoveRepeatedly(_programNameRegexes, value);
 
 			// Legal entity suffixes are skipped, except for the first word
-			var words = new List<string>();
 			foreach (var word in _programNameSplit.Split(value))
 			{
 				if (string.IsNullOrWhiteSpace(word) || (words.Count > 0 && _legalEntitySuffixes.Contains(word)))
@@ -204,7 +224,7 @@ namespace PSADTNXT.WinGet.Text
 				words.Add(word);
 			}
 
-			return Finish(words);
+			return words;
 		}
 
 		/// <summary>
@@ -214,16 +234,30 @@ namespace PSADTNXT.WinGet.Text
 		/// <returns>The lower case letters and digits of the relevant words, or an empty string.</returns>
 		public static string NormalizePublisher(string? publisher)
 		{
+			return Finish(SplitPublisher(publisher));
+		}
+
+		/// <summary>
+		/// Gets the relevant words of a publisher name in lower case, e.g. 'Red Hat, Inc.' => 'red', 'hat'.
+		/// </summary>
+		/// <param name="publisher">The publisher name to normalize.</param>
+		public static string[] GetPublisherWords(string? publisher)
+		{
+			return FinishWords(SplitPublisher(publisher));
+		}
+
+		private static List<string> SplitPublisher(string? publisher)
+		{
+			var words = new List<string>();
 			var value = PrepareForValidation(publisher);
 			if (value.Length == 0)
 			{
-				return value;
+				return words;
 			}
 
 			value = RemoveRepeatedly(_publisherRegexes, value);
 
 			// Stop at the first legal entity suffix, except for the first word
-			var words = new List<string>();
 			foreach (var word in _publisherSplit.Split(value))
 			{
 				if (string.IsNullOrWhiteSpace(word))
@@ -237,7 +271,7 @@ namespace PSADTNXT.WinGet.Text
 				words.Add(word);
 			}
 
-			return Finish(words);
+			return words;
 		}
 
 		/// <summary>
@@ -289,6 +323,14 @@ namespace PSADTNXT.WinGet.Text
 			while (changed);
 
 			return value;
+		}
+
+		private static string[] FinishWords(IEnumerable<string> words)
+		{
+			return words
+				.Select(word => _nonLettersAndDigits.Replace(word, string.Empty).ToLower(CultureInfo.InvariantCulture))
+				.Where(word => word.Length > 0)
+				.ToArray();
 		}
 
 		private static string Finish(List<string> words)
