@@ -321,7 +321,7 @@ try {
 		@("$PSScriptRoot\PSAppDeployToolkit.Neo42.Extensions", $PSScriptRoot) +
 		@(Get-ChildItem -LiteralPath $PSScriptRoot -Directory -Filter 'Overrides.*' | Sort-Object -Property 'Name' | Select-Object -ExpandProperty 'FullName')
 	)
-	Add-NXTDeploymentCallback -Callback (Get-Item -Path 'Function:\Custom*')
+	Get-Item -Path 'Function:\Custom*' | ForEach-Object { if ($_.ScriptBlock.File -eq $PSCommandPath -and $_.ScriptBlock.Ast.Body.EndBlock.Statements) { Add-NXTDeploymentCallback -Callback $_ } }
 	# Open the ADT session with the parameters collected from the script and the customizations.
 	$adtSession = New-NXTSessionParameter -Invocation $MyInvocation
 	$adtSession = Open-ADTSession @adtSession -PassThru -ForceWimDetection -ExitWithMsiCodes
