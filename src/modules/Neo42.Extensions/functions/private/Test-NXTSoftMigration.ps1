@@ -46,7 +46,7 @@
 			}
 
 			if ($Scope -contains 'Package') {
-				if (([PSADTNXT.Package.NxtRegisteredPackage]$registeredPackage = Get-NXTRegisteredPackage -ADTSession $ADTSession) -and
+				if (([PSADTNXT.Package.NxtRegisteredPackage]$registeredPackage = Get-NXTRegisteredPackage -ADTSession $ADTSession -WarningAction SilentlyContinue) -and
 					(Compare-NXTVersion -Version $registeredPackage.Version -Target $ADTSession.AppVersion) -ne [PSADTNXT.Application.VersionCompareResult]::Update
 				) {
 					$errors.Add("The registered package version [$($registeredPackage.Version)] is higher or equals than the current package version [$($ADTSession.AppVersion)].")
