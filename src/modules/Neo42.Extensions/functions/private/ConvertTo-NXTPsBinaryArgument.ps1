@@ -49,7 +49,7 @@
 
 			# Construct the command string separately to be able to encode it if needed
 			[System.Text.StringBuilder]$commandString = [System.Text.StringBuilder]::new('&{')
-			$null = $commandString.Append($(if ($PSCmdlet.ParameterSetName -eq 'File') { "&'$File'" } else { ".{$Command}" }))
+			$null = $commandString.Append($(if ($PSCmdlet.ParameterSetName -eq 'File') { "&'$([System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($File))'" } else { ".{$Command}" }))
 
 			if ($Arguments) {
 				$null = $commandString.Append(' ')

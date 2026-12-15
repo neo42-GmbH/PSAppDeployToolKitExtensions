@@ -51,6 +51,23 @@
 	)
 	begin {
 		Initialize-ADTFunction -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState
+		# PowerShell treats typographic quotes like an apostrophe, so its own escaping is used unless a replacement was specified
+		[System.Boolean]$useNativeEscaping = $StringDelimiter -eq '''' -and -not $PSBoundParameters.ContainsKey('StringDelimiterReplacement')
+		[System.Management.Automation.ScriptBlock]$quoteString = {
+			param (
+				[Parameter(Position = 0, Mandatory)]
+				[AllowEmptyString()]
+				[System.String]
+				$Text
+			)
+			[System.String]$escapedText = if ($useNativeEscaping) {
+				[System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Text)
+			}
+			else {
+				$Text.Replace($StringDelimiter, $StringDelimiterReplacement)
+			}
+			return "${StringDelimiter}${escapedText}${StringDelimiter}"
+		}
 		[System.Management.Automation.ScriptBlock]$formatValue = {
 			param (
 				[Parameter(Mandatory)]
@@ -79,7 +96,7 @@
 				return $Value.ToString()
 			}
 			if ($Value -is [System.IO.FileSystemInfo]) {
-				return "${StringDelimiter}$($Value.FullName)${StringDelimiter}"
+				return (& $quoteString $Value.FullName)
 			}
 			if ($Value -is [System.Collections.IDictionary]) {
 				return '@{' + [System.String]::Join(
@@ -88,7 +105,7 @@
 						$Value.GetEnumerator() | & {
 							process {
 								if ($_.Key.ToString().Contains($StringDelimiter) -or [PSADTNXT.Shell.NxtPowerShell]::ContainsEscapableCharacters($_.Key.ToString())) {
-									"${StringDelimiter}$($_.Key.Replace($StringDelimiter, $StringDelimiterReplacement))${StringDelimiter}=$(& $formatValue -Value $_.Value -ForceEscapeString)"
+									"$(& $quoteString $_.Key)=$(& $formatValue -Value $_.Value -ForceEscapeString)"
 								}
 								else {
 									"$($_.Key)=$(& $formatValue -Value $_.Value -ForceEscapeString)"
@@ -108,7 +125,7 @@
 			# Default behaviour is to output string representation
 			[System.String]$stringValue = $Value.ToString()
 			if ($ForceEscapeString -or [PSADTNXT.Shell.NxtPowerShell]::ContainsEscapableCharacters($stringValue)) {
-				return "${StringDelimiter}$($stringValue.Replace($StringDelimiter, $StringDelimiterReplacement))${StringDelimiter}"
+				return (& $quoteString $stringValue)
 			}
 			else {
 				return $stringValue

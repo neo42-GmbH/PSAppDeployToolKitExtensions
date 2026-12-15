@@ -78,7 +78,28 @@
 				$adtSession.NXT.Uninstall.Defaults = $true
 			}
 			else {
+				# The application is not registered in an application store, so there is nothing to detect.
+				# The criteria of the package configuration have to be removed as well, because they are validated even if the detection is disabled.
+				$adtSession.NXT.Detection.Criteria = $null
 				$adtSession.NXT.SoftMigration.Enabled = $false
+
+				# Portable applications: the package configuration provides the executable as target, but the Copy method expects the destination directory
+				if ($adtSession.NXT.Install.Method -eq [PSADTNXT.Deployment.DeploymentMethod]::Copy) {
+					if (-not $adtSession.NXT.InstallLocation) {
+						[System.Collections.Hashtable]$errorParams = @{
+							Exception         = [System.InvalidOperationException]::new('A portable application requires an install location to be copied to.')
+							Category          = [System.Management.Automation.ErrorCategory]::InvalidData
+							ErrorId           = 'InstallLocationNotSpecified'
+							RecommendedAction = 'Specify the InstallLocation in the package configuration.'
+							TargetObject      = $installerModel
+						}
+						throw (New-ADTErrorRecord @errorParams)
+					}
+
+					$adtSession.NXT.Install.Target = $adtSession.NXT.InstallLocation.FullName
+					$adtSession.NXT.Uninstall.Method = [PSADTNXT.Deployment.DeploymentMethod]::Copy
+					$adtSession.NXT.Uninstall.Target = $adtSession.NXT.InstallLocation.FullName
+				}
 			}
 		}
 		catch {

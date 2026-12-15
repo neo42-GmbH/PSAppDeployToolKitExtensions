@@ -151,6 +151,53 @@ Describe 'Install-NXTApplication' {
 		}
 	}
 
+	Context 'When using the Copy method' {
+		BeforeAll {
+			[System.String]$rootPath = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), [System.IO.Path]::GetRandomFileName())
+			[System.String]$filesPath = [System.IO.Path]::Combine($rootPath, 'Files')
+			$null = [System.IO.Directory]::CreateDirectory("$filesPath\sub")
+			[System.IO.File]::WriteAllText("$filesPath\tool.exe", 'tool')
+			[System.IO.File]::WriteAllText("$filesPath\sub\library.dll", 'library')
+
+			$originalDirFiles = $adtSession.DirFiles
+			$adtSession.DirFiles = $filesPath
+		}
+
+		AfterAll {
+			$adtSession.DirFiles = if ($originalDirFiles) { $originalDirFiles } else { [System.Management.Automation.Language.NullString]::Value }
+			Remove-Item -LiteralPath $rootPath -Recurse -Force -ErrorAction SilentlyContinue
+		}
+
+		# Copy-ADTFile would treat a missing directory with a dot in its name as a file
+		It 'Should copy all files to the missing directory [<Name>]' -ForEach @(
+			@{ Name = 'Tool' }
+			@{ Name = 'Tool 2.1' }
+			@{ Name = 'Vendor\Node.js' }
+		) {
+			[System.String]$target = [System.IO.Path]::Combine($rootPath, $Name)
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $target -Method Copy
+			$result.ExitCode | Should -Be 0
+			"$target\tool.exe" | Should -Exist
+			"$target\sub\library.dll" | Should -Exist
+		}
+
+		It 'Should overwrite the files of an existing directory' {
+			[System.String]$target = [System.IO.Path]::Combine($rootPath, 'Existing 1.0')
+			$null = [System.IO.Directory]::CreateDirectory($target)
+			[System.IO.File]::WriteAllText("$target\tool.exe", 'old')
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $target -Method Copy
+			$result.ExitCode | Should -Be 0
+			[System.IO.File]::ReadAllText("$target\tool.exe") | Should -Be 'tool'
+		}
+
+		It 'Should return an error code if the directory cannot be created' {
+			[System.String]$target = [System.IO.Path]::Combine($rootPath, 'blocked')
+			[System.IO.File]::WriteAllText($target, 'A file with the name of the directory')
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $target -Method Copy -IgnoreExitCodes
+			$result.ExitCode | Should -Not -Be 0
+		}
+	}
+
 	Context 'When passing invalid parameters' {
 		It 'Should throw with a <Description> target' -ForEach @(
 			@{ Description = 'null'; Value = $null }

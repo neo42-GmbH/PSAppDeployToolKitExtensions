@@ -41,8 +41,9 @@ namespace PSADTNXT.Shell
 
 		/// <summary>
 		/// Characters that require escaping in PowerShell inline strings (e.g. when used in a command argument).
+		/// PowerShell treats the typographic quotes U+2018 to U+201E like their ASCII counterparts.
 		/// </summary>
-		private static readonly char[] _escapableCharacters = [' ', '\t', '\r', '\n', ';', ':', '$', '{', '}', '"', '\'', '|', '&', ',', '(', ')', '`', '\v', '\f', '\0', '\e', '\b', '#', '@', '-', '<', '>'];
+		private static readonly char[] _escapableCharacters = [' ', '\t', '\r', '\n', ';', ':', '$', '{', '}', '"', '\'', '|', '&', ',', '(', ')', '`', '\v', '\f', '\0', '\e', '\b', '#', '@', '-', '<', '>', '‘', '’', '‚', '‛', '“', '”', '„'];
 
 		/// <summary>
 		/// Checks if the input string contains any characters that need to be escaped in PowerShell inline strings.

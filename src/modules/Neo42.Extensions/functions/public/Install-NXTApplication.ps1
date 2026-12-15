@@ -165,6 +165,8 @@
 				([PSADTNXT.Deployment.DeploymentMethod]::Copy) {
 					$NoCache = $true
 					try {
+						# Copy-ADTFile treats a missing destination with a dot in its name (e.g. 'Tool 2.1') as a file
+						if (-not [System.IO.Directory]::Exists($Target)) { $null = [System.IO.Directory]::CreateDirectory($Target) }
 						Copy-ADTFile -Path ([System.IO.Path]::Combine($adtSession.DirFiles, '*')) -Destination $Target -Recurse
 						$result = [PSADT.ProcessManagement.ProcessResult]::new(0)
 					}

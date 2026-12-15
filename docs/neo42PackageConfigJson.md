@@ -225,7 +225,7 @@ Parent: `/`
 | `InstPara` | string | | 🔤 | Setup installer parameters as one string. Do **not** include a log file parameter for well-known setup types. Mind the [masking rules](#good-to-know). |
 | `AppendInstParaToDefaultParameters` | bool | | | `true` appends `InstPara` to the default parameters of the method; `false` replaces them. 🔁 `Defaults` is also `true` if `InstPara` is empty. A log file parameter is always appended if supported by the setup type. |
 | `InstLogFile` | string | | 🔤 | Log file of the installation. Template default: `$($global:AppLogFolder)\\Install.$global:DeploymentTimestamp.log`. 🔁 **Only the file name is used**; the folder part is ignored. |
-| `AcceptedInstallExitCodes` | string | | | Comma separated exit codes that signal success. `*` accepts all exit codes. 🔁 Defaults to `0` if empty. Entries must be plain integers. |
+| `AcceptedInstallExitCodes` | string | | | Comma separated exit codes that signal success. `*` accepts all exit codes. 🔁 Defaults to `0` if empty. Entries must be integers; unsigned values like `3221225477` (`0xC0000005`) are accepted as well. |
 | `AcceptedInstallRebootCodes` | string | | | Comma separated exit codes that signal a requested reboot. 🔁 Defaults to `1641,3010` if empty. |
 | `UninstFile` | string | | 🔤 | Alternative uninstaller file including extension and full path. Used only if the registered uninstall entry (see [detection](#application-detection)) does not exist. Ignored if `UninstallMethod` is `none`. |
 | `UninstPara` | string | | 🔤 | Setup uninstaller parameters as one string. Same rules as `InstPara`. |
