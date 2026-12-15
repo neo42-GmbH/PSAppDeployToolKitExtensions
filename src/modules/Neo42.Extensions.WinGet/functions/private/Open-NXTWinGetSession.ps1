@@ -43,6 +43,9 @@
 				throw (New-ADTErrorRecord @errorParams)
 			}
 
+			Set-NXTWinGetInstallArgument -ADTSession $adtSession -Model $installerModel
+			Register-NXTWinGetCallback
+
 			# Create detection criteria base on manifest information
 			# Set detection criteria if the installer type is detectable in an application store
 			if (($adtSession.NXT.Detection.Enabled = Test-NXTDetectableApplication -DeploymentMethod $adtSession.NXT.Install.Method)) {
@@ -85,7 +88,6 @@
 					}
 					$currentCriteria = $state.CurrentCriteria
 					$adtSession.NXT.Variables[$script:DetectionVariableName] = $state
-					Register-NXTWinGetCallback
 				}
 
 				# Like WinGet, uninstall the detected application: an empty target resolves the target and arguments from the detected application.

@@ -35,6 +35,9 @@ namespace PSADTNXT.WinGet.Configuration
 		/// <summary>The Apps &amp; Features entries of the installer. Origin: installer manifest, <c>AppsAndFeaturesEntries</c>.</summary>
 		public List<AppsAndFeaturesEntryModel>? AppsAndFeaturesEntries { get; set; }
 
+		/// <summary>The switches of the installer. Origin: installer manifest, <c>InstallerSwitches</c>.</summary>
+		public InstallerSwitchesModel? InstallerSwitches { get; set; }
+
 		/// <summary>
 		/// Reads and validates the model from a <c>neo42WingetConfig.json</c> file.
 		/// </summary>

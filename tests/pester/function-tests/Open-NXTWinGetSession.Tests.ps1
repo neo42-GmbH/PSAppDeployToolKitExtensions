@@ -93,6 +93,116 @@ Describe 'Open-NXTWinGetSession' {
 		}
 	}
 
+	Context 'When the manifest defines installer switches' {
+		BeforeAll {
+			[System.String]$configPath = "$rootPath\neo42WingetConfig.json"
+			[System.String]$originalConfig = [System.IO.File]::ReadAllText($configPath)
+			[System.String]$argumentsVariable = 'PSAppDeployToolkit.Neo42.Extensions.WinGet.InstallArguments'
+			[System.Collections.Hashtable]$originalInstall = @{
+				Arguments     = $adtSession.NXT.Install.Arguments
+				Defaults      = $adtSession.NXT.Install.Defaults
+				LogName       = $adtSession.NXT.Install.LogName
+				IsInstalled   = $adtSession.NXT.Detection.IsInstalled
+				Application   = $adtSession.NXT.Detection.Application
+				VersionStatus = $adtSession.NXT.Detection.VersionStatus
+			}
+
+			function Open-TestSession {
+				param ([System.String]$Switches, [System.String]$Method = 'Setup', [System.String]$Arguments, [System.Boolean]$Defaults = $true, [System.String]$Location)
+				[System.IO.File]::WriteAllText($configPath, "{ `"PackageName`": `"lessmsi`", `"Publisher`": `"Scott Willeke`", `"InstallerSwitches`": $Switches }")
+				$adtSession.NXT.InstallLocation = if ($Location) { $Location } else { $null }
+				$adtSession.NXT.Install.Method = $Method
+				$adtSession.NXT.Install.Arguments = $Arguments
+				$adtSession.NXT.Install.Defaults = $Defaults
+				$adtSession.NXT.Install.LogName = 'Install.log'
+				InModuleScope -ModuleName 'PSAppDeployToolkit.Neo42.Extensions.WinGet' -ScriptBlock { Open-NXTWinGetSession }
+			}
+		}
+		AfterAll {
+			[System.IO.File]::WriteAllText($configPath, $originalConfig)
+			$null = $adtSession.NXT.Variables.Remove($argumentsVariable)
+			$adtSession.NXT.Install.Arguments = $originalInstall.Arguments
+			$adtSession.NXT.Install.Defaults = $originalInstall.Defaults
+			$adtSession.NXT.Install.LogName = $originalInstall.LogName
+			$adtSession.NXT.Detection.IsInstalled = $originalInstall.IsInstalled
+			$adtSession.NXT.Detection.Application = $originalInstall.Application
+			$adtSession.NXT.Detection.VersionStatus = $originalInstall.VersionStatus
+		}
+
+		It 'Should use the arguments [<Expected>] (defaults: <ExpectedDefaults>) for <Method> with [<Arguments>] and <Switches>' -ForEach @(
+			# The manifest replaces the default arguments, if it defines the silent switches
+			@{ Method = 'Setup'; Arguments = ''; Switches = '{ "Silent": "--quiet", "SilentWithProgress": "--passive", "Custom": "--wait --campaign \"winget\"" }'; Expected = '--quiet --wait --campaign "winget"'; ExpectedDefaults = $false }
+			@{ Method = 'Setup'; Arguments = ''; Switches = '{ "SilentWithProgress": "--passive" }'; Expected = '--passive'; ExpectedDefaults = $false }
+			@{ Method = 'Nullsoft'; Arguments = ''; Switches = '{ "Silent": " " }'; Expected = ''; ExpectedDefaults = $false }
+			@{ Method = 'Nullsoft'; Arguments = ''; Switches = '{ "Silent": "", "Custom": null }'; Expected = ''; ExpectedDefaults = $true }
+			# Otherwise, they are used in addition
+			@{ Method = 'InnoSetup'; Arguments = ''; Switches = '{ "Custom": "/ALLUSERS" }'; Expected = '/ALLUSERS'; ExpectedDefaults = $true }
+			@{ Method = 'InnoSetup'; Arguments = '/ALLUSERS /TASKS=x'; Switches = '{ "Custom": "/ALLUSERS" }'; Expected = '/ALLUSERS /TASKS=x'; ExpectedDefaults = $true }
+			@{ Method = 'InnoSetup'; Arguments = '/TASKS=x'; Switches = '{ "Custom": "/ALLUSERS" }'; Expected = '/ALLUSERS /TASKS=x'; ExpectedDefaults = $true }
+			# Values are not expanded by PowerShell
+			@{ Method = 'MSI'; Arguments = ''; Switches = '{ "Custom": "NAME=$HOME" }'; Expected = 'NAME=$HOME'; ExpectedDefaults = $true }
+			# These switches do not apply to an installation
+			@{ Method = 'Setup'; Arguments = ''; Switches = '{ "Interactive": "/i", "Upgrade": "update", "Repair": "/r" }'; Expected = ''; ExpectedDefaults = $true }
+			@{ Method = 'Setup'; Arguments = '/S'; Switches = 'null'; Expected = '/S'; ExpectedDefaults = $true }
+			# There is no installer to pass the switches to
+			@{ Method = 'Copy'; Arguments = ''; Switches = '{ "Custom": "/ALLUSERS" }'; Expected = ''; ExpectedDefaults = $true }
+		) {
+			Open-TestSession -Switches $Switches -Method $Method -Arguments $Arguments -Location "$rootPath\App"
+			$adtSession.NXT.Install.Arguments | Should -BeExactly $Expected
+			$adtSession.NXT.Install.Defaults | Should -Be $ExpectedDefaults
+		}
+
+		It 'Should ignore the manifest if the package configuration replaces the default arguments' {
+			Open-TestSession -Switches '{ "Silent": "--quiet", "Custom": "--update-auto" }' -Arguments '--silent' -Defaults $false
+			$adtSession.NXT.Install.Arguments | Should -BeExactly '--silent'
+			$adtSession.NXT.Install.Defaults | Should -BeFalse
+		}
+
+		It 'Should only set the install location if the package configuration defines it' {
+			[System.String]$switches = '{ "Silent": "/S", "InstallLocation": "/D=<INSTALLPATH>" }'
+			Open-TestSession -Switches $switches
+			$adtSession.NXT.Install.Arguments | Should -BeExactly '/S'
+			Open-TestSession -Switches $switches -Location "$rootPath\My App\"
+			$adtSession.NXT.Install.Arguments | Should -BeExactly "/S /D=$rootPath\My App"
+		}
+
+		It 'Should only set the log file if the toolkit does not set its own for [<Method>]' -ForEach @(
+			@{ Method = 'Setup'; HasLog = $true }
+			@{ Method = 'Nullsoft'; HasLog = $true }
+			@{ Method = 'MSI'; HasLog = $false }
+			@{ Method = 'Burn'; HasLog = $false }
+			@{ Method = 'InnoSetup'; HasLog = $false }
+		) {
+			Open-TestSession -Method $Method -Switches '{ "Silent": "/q", "Log": "/log \"<LOGPATH>\"" }'
+			$adtSession.NXT.Install.Arguments | Should -BeExactly $(if ($HasLog) { "/q /log `"$([System.IO.Path]::Combine($adtSession.LogPath, 'Install.log'))`"" } else { '/q' })
+		}
+
+		It 'Should use the arguments [<Expected>] if <Description>' -ForEach @(
+			@{ Description = 'an older version is installed'; Status = 'Update'; Registered = $true; Changed = $null; Expected = '/S --remove-first /D=C:\App' }
+			@{ Description = 'the older version was uninstalled'; Status = 'Update'; Registered = $false; Changed = $null; Expected = '/S /D=C:\App' }
+			@{ Description = 'the same version is installed'; Status = 'Equal'; Registered = $true; Changed = $null; Expected = '/S /D=C:\App' }
+			@{ Description = 'the package script changed the arguments'; Status = 'Update'; Registered = $true; Changed = '/custom'; Expected = '/custom' }
+		) {
+			[System.String]$keyName = "NxtUpgradeTest_$([System.Guid]::NewGuid().ToString('N'))"
+			[System.String]$keyPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$keyName"
+			try {
+				$null = New-Item -Path $keyPath
+				$null = New-ItemProperty -Path $keyPath -Name 'DisplayName' -Value $keyName
+				Open-TestSession -Switches '{ "Silent": "/S", "Upgrade": "--remove-first", "InstallLocation": "/D=<INSTALLPATH>" }' -Location 'C:\App'
+				$adtSession.NXT.Detection.Application = Get-NXTApplication -Identifier $keyName | Select-Object -First 1
+				$adtSession.NXT.Detection.IsInstalled = $true
+				$adtSession.NXT.Detection.VersionStatus = $Status
+				if (-not $Registered) { Remove-Item -Path $keyPath }
+				if ($Changed) { $adtSession.NXT.Install.Arguments = $Changed }
+				InModuleScope -ModuleName 'PSAppDeployToolkit.Neo42.Extensions.WinGet' -ScriptBlock { Add-NXTWinGetUpgradeArgument }
+				$adtSession.NXT.Install.Arguments | Should -BeExactly $Expected
+			}
+			finally {
+				Remove-Item -Path $keyPath -ErrorAction Ignore
+			}
+		}
+	}
+
 	Context 'When no install location is configured' {
 		It 'Should throw for a portable application' {
 			$adtSession.NXT.InstallLocation = $null

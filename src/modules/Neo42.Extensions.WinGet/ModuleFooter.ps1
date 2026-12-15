@@ -58,8 +58,9 @@ Set-StrictMode -Version 3.0
 	}
 }
 
-# The name of the session variable that holds the state of the custom detection. The module name prevents collisions with package variables.
+# The names of the session variables of this module. The module name prevents collisions with package variables.
 New-Variable -Name 'DetectionVariableName' -Option Constant -Force -Scope Script -Value 'PSAppDeployToolkit.Neo42.Extensions.WinGet.Detection'
+New-Variable -Name 'InstallArgumentsVariableName' -Option Constant -Force -Scope Script -Value 'PSAppDeployToolkit.Neo42.Extensions.WinGet.InstallArguments'
 
 # Whether the deployment hooks of this module are registered
 [System.Boolean]$script:Hooked = $false
