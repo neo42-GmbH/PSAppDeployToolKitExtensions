@@ -12,7 +12,7 @@
 
 - **PackageConfig**: The logic for `ProductGUID` and `RemovePackagesWithSameProductGUID` has been removed and is not present in the new package config format.
 
-- **PackageConfig**: The `AppKillProcesses` value `IsWQL` has been dropped due to incompatibility. To mitigate some of the use cases, support for full paths in process names was added.
+- **PackageConfig**: The `AppKillProcesses` value `IsWQL` has been dropped due to incompatibility. To mitigate some of the use cases, support for full paths in process names was added. Variables in `AppKillProcesses.Name` are now expanded to allow dynamic paths (e.g. `$($global:ProgramFilesDir)\\Vendor\\App.exe`). A literal `$` in a process name must now be escaped with a backtick.
 
 - **DeployApplication**: Custom functions no longer have parameters. If you require access to the deployment data, obtain it from the session object.
 
