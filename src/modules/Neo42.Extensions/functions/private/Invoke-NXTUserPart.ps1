@@ -50,9 +50,13 @@
 		}
 		Set-ADTActiveSetup -StubExePath $binary -Key $currentKeyName -Description $ADTSession.InstallTitle -Version $ADTSession.NXT.UserPartRevision -NoExecuteForCurrentUser -Arguments $invokeArgs
 
-		# Run the user part for all logged on users.
+		# Run the user part once per logged on user. Disconnected sessions can run processes too, but active sessions are preferred.
 		Write-ADTLogEntry -Message 'Querying logged on users.' -DebugMessage
-		if (-not ([PSADT.TerminalServices.SessionInfo[]]$users = Get-ADTLoggedOnUser -InformationAction SilentlyContinue | & { process { if ($_.IsActiveUserSession) { $_ } } })) {
+		[System.Collections.Generic.HashSet[System.String]]$seenSids = [System.Collections.Generic.HashSet[System.String]]::new()
+		[PSADT.TerminalServices.SessionInfo[]]$users = Get-ADTLoggedOnUser -InformationAction SilentlyContinue |
+			Sort-Object -Property IsActiveUserSession, LogonTime -Descending |
+			& { process { if ($_.IsValidUserSession -and $seenSids.Add($_.SID.Value)) { $_ } } }
+		if (-not $users) {
 			Write-ADTLogEntry -Message 'No users are logged on. Skipping user part execution.'
 			return
 		}
@@ -71,8 +75,15 @@
 			DeploymentSystem = $ADTSession.NXT.DeploymentSystem
 		}
 		foreach ($user in $users) {
-			Write-ADTLogEntry -Message "Starting user part for [$($user.NTAccount)]."
-			$processes[$user] = Start-ADTProcessAsUser -FilePath $binary -ArgumentList $invokeArgs -Username $user.NTAccount -WindowStyle Hidden -NoWait -PassThru
+			Write-ADTLogEntry -Message "Starting user part for [$($user.NTAccount)] in session [$($user.SessionId)] with state [$($user.ConnectState)]."
+			try {
+				$processes[$user] = Start-ADTProcess -FilePath $binary -ArgumentList $invokeArgs -RunAsActiveUser $user.ToRunAsActiveUser() -WindowStyle Hidden -NoWait -PassThru -ErrorAction Stop
+			}
+			catch {
+				# Do not register the user's active setup key, so active setup runs the user part on the next logon.
+				Write-ADTLogEntry -Severity Warning -Message "Failed to start user part for [$($user.NTAccount)]. It will run through active setup on the next logon. $($_.Exception.Message)"
+				continue
+			}
 
 			Write-ADTLogEntry -Message "Registering active setup status for user [$($user.NTAccount)]." -DebugMessage
 			[Microsoft.Win32.RegistryKey]$userKey = $usersKey.CreateSubKey([System.IO.Path]::Combine($user.SID, $activeSetupSubKey, $currentKeyName))
@@ -85,28 +96,20 @@
 		Write-ADTLogEntry -Message "Waiting for [$($processes.Count)] user part process(es) to finish."
 		foreach ($userProcessPair in $processes.GetEnumerator()) {
 			[System.String]$userName = $userProcessPair.Key.NTAccount.ToString()
-			[PSADT.ProcessManagement.ProcessHandle]$processHandle = $userProcessPair.Value
-			if ($processHandle) {
-				[PSADT.ProcessManagement.ProcessResult]$result = $processHandle.Task.GetAwaiter().GetResult()
-				$ADTSession.NXT.ProcessResults.Add($result)
+			[PSADT.ProcessManagement.ProcessResult]$result = $userProcessPair.Value.Task.GetAwaiter().GetResult()
+			$ADTSession.NXT.ProcessResults.Add($result)
 
-				[System.Boolean]$isSuccessCode = $ADTSession.AppSuccessExitCodes.Contains($result.ExitCode)
-				[System.Boolean]$isRestartCode = $ADTSession.AppRebootExitCodes.Contains($result.ExitCode)
-				[System.Boolean]$isFailureCode = -not $isSuccessCode -and -not $isRestartCode
-				if ($isFailureCode) {
-					Write-ADTLogEntry -Severity Error -Message "User part failed for [$userName] with exit code [$($result.ExitCode)]."
-				}
-				elseif ($isRestartCode) {
-					Write-ADTLogEntry -Severity Warning -Message "User part requires a reboot for [$userName] with exit code [$($result.ExitCode)]."
-				}
-				else {
-					Write-ADTLogEntry -Severity Success -Message "User part completed successfully for [$userName] with exit code [$($result.ExitCode)]."
-				}
+			[System.Boolean]$isSuccessCode = $ADTSession.AppSuccessExitCodes.Contains($result.ExitCode)
+			[System.Boolean]$isRestartCode = $ADTSession.AppRebootExitCodes.Contains($result.ExitCode)
+			[System.Boolean]$isFailureCode = -not $isSuccessCode -and -not $isRestartCode
+			if ($isFailureCode) {
+				Write-ADTLogEntry -Severity Error -Message "User part failed for [$userName] with exit code [$($result.ExitCode)]."
+			}
+			elseif ($isRestartCode) {
+				Write-ADTLogEntry -Severity Warning -Message "User part requires a reboot for [$userName] with exit code [$($result.ExitCode)]."
 			}
 			else {
-				$ADTSession.NXT.ProcessResults.Add([PSADT.ProcessManagement.ProcessResult]::new(1))
-				$ADTSession.SetExitCode(1)
-				Write-ADTLogEntry -Severity Error -Message "Failed to start user part for [$userName]."
+				Write-ADTLogEntry -Severity Success -Message "User part completed successfully for [$userName] with exit code [$($result.ExitCode)]."
 			}
 		}
 

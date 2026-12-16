@@ -363,8 +363,18 @@
 			# If there are no blocking processes, we do not show the installation welcome dialog.
 			Write-ADTLogEntry -Message "Showing the legacy welcome dialog for [$([System.String]::Join(', ', ($runningProcesses.Process.ProcessName | Select-Object -Unique)))]."
 
+			# Fold the switches into a single flags value to keep the command line short.
+			[PSADTNXT.UI.LegacyWelcomeOptions]$legacyOptions = [PSADTNXT.UI.LegacyWelcomeOptions]::None
+			foreach ($optionName in [System.Enum]::GetNames([PSADTNXT.UI.LegacyWelcomeOptions])) {
+				if ($showInstallationWelcome.ContainsKey($optionName)) {
+					if ($showInstallationWelcome[$optionName]) { $legacyOptions = $legacyOptions -bor [PSADTNXT.UI.LegacyWelcomeOptions]$optionName }
+					$showInstallationWelcome.Remove($optionName)
+				}
+			}
+			$showInstallationWelcome['Options'] = $legacyOptions.value__
+
 			# Start the legacy UI. The script writes its output as UTF-8, so it has to be read as such.
-			[System.String]$argumentList = ConvertTo-NXTPsBinaryArgument -File "$($MyInvocation.MyCommand.Module.ModuleBase)\Scripts\CustomAppDeployToolkitUi.ps1" -Arguments $showInstallationWelcome -UseLastExitCode
+			[System.String]$argumentList = ConvertTo-NXTPsBinaryArgument -File "$($MyInvocation.MyCommand.Module.ModuleBase)\Scripts\CustomAppDeployToolkitUi.ps1" -Arguments $showInstallationWelcome -UseEnumValue -UseLastExitCode
 			[System.Text.Encoding]$outputEncoding = [System.Text.UTF8Encoding]::new($false)
 			[System.TimeSpan]$legacyProcessTimeout = $defaultTimeout.Add([System.TimeSpan]::FromSeconds(30))
 			try {

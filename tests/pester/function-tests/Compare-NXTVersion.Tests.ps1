@@ -43,6 +43,39 @@ Describe 'Compare-NXTVersion' {
 		}
 	}
 
+	Context 'When using the version match mode' {
+		It 'Should return <Expected> for [<Version>] and target [<Target>] with TargetPrecision' -ForEach @(
+			# Additional parts and labels of the installed version are ignored
+			@{ Version = '8.20.1.47112793152'; Target = '8.20.1'; Expected = 'Equal' }
+			@{ Version = 'ad 9.8.5'; Target = '9.8.5'; Expected = 'Equal' }
+			@{ Version = '9.8.5-beta'; Target = '9.8.5'; Expected = 'Equal' }
+			@{ Version = '9.8.5'; Target = '9'; Expected = 'Equal' }
+			# Everything the target specifies has to match
+			@{ Version = '8.20.2'; Target = '8.20.1'; Expected = 'Downgrade' }
+			@{ Version = '8.20.0.9'; Target = '8.20.1'; Expected = 'Update' }
+			@{ Version = '8.20.1'; Target = '8.20.1.5'; Expected = 'Update' }
+			@{ Version = '8.20.1'; Target = '8.20.1.0'; Expected = 'Equal' }
+			@{ Version = '2026.07-2'; Target = '2026.07-1'; Expected = 'Downgrade' }
+			@{ Version = '2026.07'; Target = '2026.07-1'; Expected = 'Downgrade' }
+			@{ Version = '1.0a'; Target = '1.0b'; Expected = 'Update' }
+		) {
+			Compare-NXTVersion -Version $Version -Target $Target -VersionMatchMode TargetPrecision | Should -Be ([PSADTNXT.Application.VersionCompareResult]$Expected)
+		}
+
+		It 'Should compare all parts with Exact, which is the default' -ForEach @(
+			@{ Version = '8.20.1.5'; Target = '8.20.1'; Expected = 'Downgrade' }
+			@{ Version = 'ad 9.8.5'; Target = '9.8.5'; Expected = 'Downgrade' }
+			@{ Version = '9.8.5-beta'; Target = '9.8.5'; Expected = 'Update' }
+		) {
+			Compare-NXTVersion -Version $Version -Target $Target | Should -Be ([PSADTNXT.Application.VersionCompareResult]$Expected)
+			Compare-NXTVersion -Version $Version -Target $Target -VersionMatchMode Exact | Should -Be ([PSADTNXT.Application.VersionCompareResult]$Expected)
+		}
+
+		It 'Should throw with an invalid version match mode' {
+			{ Compare-NXTVersion -Version '1.0' -Target '1.0' -VersionMatchMode 'Invalid' } | Should -Throw
+		}
+	}
+
 	Context 'When handling edge cases' {
 		It 'Should handle if the version parameter is empty' {
 			Compare-NXTVersion -Version '' -Target '1.0' | Should -Be ([PSADTNXT.Application.VersionCompareResult]::Update)

@@ -43,9 +43,6 @@ $ExecutionContext.SessionState.PSVariable.Set(
 # Ensure coding standards are enforced.
 Set-StrictMode -Version 3.0
 
-# Pattern for version-like tokens in application names (e.g. '24.08', 'v1.2.3', '2015-2022'), simplified from the WinGet name normalization.
-New-Variable -Name 'VersionTokenPattern' -Scope Script -Option Constant -Value '(?i)(?<![\p{L}\p{Nd}])(?:v|ver|version|build|release)?\s?\d+(?:[.\-_]\d+)+[\p{L}\p{Nd}]*'
-
 # Import assemblies required for the module. Due to network location support, the assemblies are loaded within the module itself.
 [System.IO.Directory]::EnumerateFiles("$PSScriptRoot\lib\$(if ($PSVersionTable.PSEdition.Equals('Desktop')) { 'net472' } else { 'net8.0' })", '*.dll') | & {
 	begin {
@@ -60,6 +57,13 @@ New-Variable -Name 'VersionTokenPattern' -Scope Script -Option Constant -Value '
 		}
 	}
 }
+
+# The names of the session variables of this module. The module name prevents collisions with package variables.
+New-Variable -Name 'DetectionVariableName' -Option Constant -Force -Scope Script -Value 'PSAppDeployToolkit.Neo42.Extensions.WinGet.Detection'
+New-Variable -Name 'InstallArgumentsVariableName' -Option Constant -Force -Scope Script -Value 'PSAppDeployToolkit.Neo42.Extensions.WinGet.InstallArguments'
+
+# Whether the deployment hooks of this module are registered
+[System.Boolean]$script:Hooked = $false
 
 # Integrate into the PSADT initialization process.
 Add-ADTModuleCallback -HookPoint PostOpen -Callback $script:CommandTable.'Open-NXTWinGetSession'

@@ -44,7 +44,7 @@
 					$ADTSession.NXT.Detection.IsInstalled = $true
 					$ADTSession.NXT.Detection.Application = $installedApps[0]
 					$ADTSession.NXT.Detection.VersionStatus = if ($ADTSession.NXT.Detection.TargetVersion -and -not [System.String]::IsNullOrWhiteSpace($installedApps[0].DisplayVersion)) {
-						Compare-NXTVersion -Version $installedApps[0].DisplayVersion -Target $ADTSession.NXT.Detection.TargetVersion
+						Compare-NXTVersion -Version $installedApps[0].DisplayVersion -Target $ADTSession.NXT.Detection.TargetVersion -VersionMatchMode $ADTSession.NXT.Detection.VersionMatchMode
 					}
 					else {
 						if ([System.String]::IsNullOrWhiteSpace($installedApps[0].DisplayVersion)) {
@@ -61,7 +61,7 @@
 				}
 			}
 			else {
-				Write-ADTLogEntry -Message 'No application detection configured in session. Relying solely on existing (custom) detection status.'
+				Write-ADTLogEntry -Message 'No application detection configured in session. Relying solely on existing (custom) detection status.' -DebugMessage
 			}
 		}
 		catch {

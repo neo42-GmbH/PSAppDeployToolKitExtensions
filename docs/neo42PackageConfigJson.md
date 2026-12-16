@@ -112,6 +112,7 @@ Only the following values are expanded (each list entry of a collection is expan
 - `SoftMigration.File.FullNameToCheck`, `SoftMigration.File.VersionToCheck`
 - `CommonDesktopShortcutsToDelete`
 - `CommonStartMenuShortcutsToCopyToCommonDesktop.Source`, `.TargetName`
+- `AppKillProcesses.Name`
 - `UninstallKeysToHide.KeyName`, `.KeyNameIsDisplayName`, `.KeyNameContainsWildCards`, `.DisplayNamesToExcludeFromHiding`
 - `PackageSpecificVariablesRaw.Value` (only if `ExpandVariables` is `true`)
 
@@ -225,7 +226,7 @@ Parent: `/`
 | `InstPara` | string | | 🔤 | Setup installer parameters as one string. Do **not** include a log file parameter for well-known setup types. Mind the [masking rules](#good-to-know). |
 | `AppendInstParaToDefaultParameters` | bool | | | `true` appends `InstPara` to the default parameters of the method; `false` replaces them. 🔁 `Defaults` is also `true` if `InstPara` is empty. A log file parameter is always appended if supported by the setup type. |
 | `InstLogFile` | string | | 🔤 | Log file of the installation. Template default: `$($global:AppLogFolder)\\Install.$global:DeploymentTimestamp.log`. 🔁 **Only the file name is used**; the folder part is ignored. |
-| `AcceptedInstallExitCodes` | string | | | Comma separated exit codes that signal success. `*` accepts all exit codes. 🔁 Defaults to `0` if empty. Entries must be plain integers. |
+| `AcceptedInstallExitCodes` | string | | | Comma separated exit codes that signal success. `*` accepts all exit codes. 🔁 Defaults to `0` if empty. Entries must be integers; unsigned values like `3221225477` (`0xC0000005`) are accepted as well. |
 | `AcceptedInstallRebootCodes` | string | | | Comma separated exit codes that signal a requested reboot. 🔁 Defaults to `1641,3010` if empty. |
 | `UninstFile` | string | | 🔤 | Alternative uninstaller file including extension and full path. Used only if the registered uninstall entry (see [detection](#application-detection)) does not exist. Ignored if `UninstallMethod` is `none`. |
 | `UninstPara` | string | | 🔤 | Setup uninstaller parameters as one string. Same rules as `InstPara`. |
@@ -390,11 +391,11 @@ Parent: `/DependentPackages/` – optional list, translated to `Requirements`. A
 
 Parent: `/AppKillProcesses/` – optional list, translated to `CloseProcesses`. An empty list (`[]`) is allowed.
 
-| Value | Type | Req. | Description |
-|:------|:-----|:----:|:------------|
-| `Name` | string | ✔ | Process file name (with or without `.exe`) or a full path to the executable. Must be a valid path. |
-| `Description` | string | | Text shown in the process close list of the dialog instead of the file description. |
-| `IsWQL` | bool | | 🛑 WQL queries are **not supported**. If set to `true` the configuration is rejected with a `NotSupportedException`. Use the PSD1 format, which supports full paths in process names. |
+| Value | Type | Req. | Expand | Description |
+|:------|:-----|:----:|:------:|:------------|
+| `Name` | string | ✔ | 🔤 | Process file name (with or without `.exe`) or a full path to the executable (e.g. `$($global:ProgramFilesDir)\\Vendor\\App.exe`). Must be a valid path after expansion. |
+| `Description` | string | | | Text shown in the process close list of the dialog instead of the file description. |
+| `IsWQL` | bool | | | 🛑 WQL queries are **not supported**. If set to `true` the configuration is rejected with a `NotSupportedException`. Use the PSD1 format, which supports full paths in process names. |
 
 **`BlockExecution`** (parent `/`, bool) controls whether the defined processes are blocked from starting during the (un)installation. It is applied to every entry and translated to `AllowBlocking`. Blocking can additionally be controlled in the toolkit configuration.
 

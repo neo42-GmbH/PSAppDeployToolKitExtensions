@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Text;
 using PSADTNXT.Interop;
 
 namespace PSADTNXT.Extensions
@@ -52,6 +53,48 @@ namespace PSADTNXT.Extensions
 				{
 					Kernel32.CloseHandle(tokenHandle);
 				}
+			}
+		}
+
+		/// <summary>
+		/// Gets the full path of the executable image of the specified process (e.g. "C:\Windows\System32\cmd.exe").
+		/// </summary>
+		/// <param name="process">The process to get the image path of.</param>
+		/// <returns>The full Win32 path of the process image.</returns>
+		/// <exception cref="Win32Exception">Thrown if the process cannot be opened or queried, e.g. because it has exited or is a system process like System (4).</exception>
+		/// <remarks>
+		/// Unlike <see cref="Process.MainModule"/>, this only requires PROCESS_QUERY_LIMITED_INFORMATION. It therefore also works for
+		/// elevated and protected processes, and from a 32-bit process for 64-bit processes.
+		/// </remarks>
+		public static string GetImagePath(this Process process)
+		{
+			var handle = Kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)process.Id);
+			if (handle == IntPtr.Zero)
+			{
+				throw new Win32Exception(Marshal.GetLastWin32Error());
+			}
+
+			try
+			{
+				for (var capacity = 260u; ; capacity = Math.Min(capacity * 2, MAX_LONG_PATH))
+				{
+					var buffer = new StringBuilder((int)capacity);
+					var size = capacity;
+					if (Kernel32.QueryFullProcessImageName(handle, 0, buffer, ref size))
+					{
+						return buffer.ToString(0, (int)size);
+					}
+
+					var error = Marshal.GetLastWin32Error();
+					if (error != ERROR_INSUFFICIENT_BUFFER || capacity >= MAX_LONG_PATH)
+					{
+						throw new Win32Exception(error);
+					}
+				}
+			}
+			finally
+			{
+				Kernel32.CloseHandle(handle);
 			}
 		}
 
@@ -152,6 +195,12 @@ namespace PSADTNXT.Extensions
 		}
 
 		private static readonly IntPtr INVALID_HANDLE_VALUE = new(-1);
+
+		private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+		private const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+		private const uint MAX_LONG_PATH = 32767;
 
 		private static DateTime? TryGetStartTime(Process process)
 		{

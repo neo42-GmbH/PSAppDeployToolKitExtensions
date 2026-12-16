@@ -93,8 +93,18 @@ Describe 'Install-NXTApplication' {
 
 		It 'Should throw when criteria is specified but the application was not installed' {
 			{
-				Install-NXTApplication -Target $installation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ErrorAction Stop
+				Install-NXTApplication -Target $installation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ValidationTimeout 1 -ErrorAction Stop
 			} | Should -Throw
+		}
+
+		It 'Should wait for an application that is registered after the installer has finished' {
+			# The installer returns immediately, while the application is registered by another process about 7 seconds later
+			$null = Start-Process -FilePath $installation.Target -ArgumentList ($installation.Arguments -replace '^/c ', '/c ping -n 8 127.0.0.1 >nul & ') -WindowStyle Hidden
+			[System.Diagnostics.Stopwatch]$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $installation.Target -ArgumentList '/c exit 0' -Criteria $criteria -ErrorAction Stop
+			$result.ExitCode | Should -Be 0
+			$stopwatch.Elapsed.TotalSeconds | Should -BeGreaterThan 5
+			$stopwatch.Elapsed.TotalSeconds | Should -BeLessThan 30
 		}
 
 		It 'Should treat custom success exit codes as success' {
@@ -148,6 +158,53 @@ Describe 'Install-NXTApplication' {
 		It 'Should escape and join an additional argument list with multiple entries' {
 			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $installation.Target -ArgumentList '/c' -AdditionalArgumentList 'exit', '6' -IgnoreExitCodes
 			$result.ExitCode | Should -Be 6
+		}
+	}
+
+	Context 'When using the Copy method' {
+		BeforeAll {
+			[System.String]$rootPath = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), [System.IO.Path]::GetRandomFileName())
+			[System.String]$filesPath = [System.IO.Path]::Combine($rootPath, 'Files')
+			$null = [System.IO.Directory]::CreateDirectory("$filesPath\sub")
+			[System.IO.File]::WriteAllText("$filesPath\tool.exe", 'tool')
+			[System.IO.File]::WriteAllText("$filesPath\sub\library.dll", 'library')
+
+			$originalDirFiles = $adtSession.DirFiles
+			$adtSession.DirFiles = $filesPath
+		}
+
+		AfterAll {
+			$adtSession.DirFiles = if ($originalDirFiles) { $originalDirFiles } else { [System.Management.Automation.Language.NullString]::Value }
+			Remove-Item -LiteralPath $rootPath -Recurse -Force -ErrorAction SilentlyContinue
+		}
+
+		# Copy-ADTFile would treat a missing directory with a dot in its name as a file
+		It 'Should copy all files to the missing directory [<Name>]' -ForEach @(
+			@{ Name = 'Tool' }
+			@{ Name = 'Tool 2.1' }
+			@{ Name = 'Vendor\Node.js' }
+		) {
+			[System.String]$target = [System.IO.Path]::Combine($rootPath, $Name)
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $target -Method Copy
+			$result.ExitCode | Should -Be 0
+			"$target\tool.exe" | Should -Exist
+			"$target\sub\library.dll" | Should -Exist
+		}
+
+		It 'Should overwrite the files of an existing directory' {
+			[System.String]$target = [System.IO.Path]::Combine($rootPath, 'Existing 1.0')
+			$null = [System.IO.Directory]::CreateDirectory($target)
+			[System.IO.File]::WriteAllText("$target\tool.exe", 'old')
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $target -Method Copy
+			$result.ExitCode | Should -Be 0
+			[System.IO.File]::ReadAllText("$target\tool.exe") | Should -Be 'tool'
+		}
+
+		It 'Should return an error code if the directory cannot be created' {
+			[System.String]$target = [System.IO.Path]::Combine($rootPath, 'blocked')
+			[System.IO.File]::WriteAllText($target, 'A file with the name of the directory')
+			[PSADT.ProcessManagement.ProcessResult]$result = Install-NXTApplication -Target $target -Method Copy -IgnoreExitCodes
+			$result.ExitCode | Should -Not -Be 0
 		}
 	}
 

@@ -32,6 +32,8 @@
 	Instead of only waiting for the main application, include any child process as well.
 	.PARAMETER Awaiter
 	Optional awaiter objects that should be evaluated post installation.
+	.PARAMETER ValidationTimeout
+	The maximum time to wait after the installation until the Criteria match an application. The wait ends as soon as an application is found.
 	.PARAMETER SuccessExitCodes
 	The exit codes that indicate a successful installation. If the exit code of the process is in this list, the installation is considered successful.
 	Defaults to the success exit codes of the active session.
@@ -84,6 +86,9 @@
 		[ValidateNotNull()]
 		[PSADTNXT.Deployment.INxtAwaiter[]]
 		$Awaiter,
+		[PSADTNXT.Attributes.NxtTimeSpanTransformation()]
+		[System.TimeSpan]
+		$ValidationTimeout = '00:01:00',
 
 		[Parameter(ParameterSetName = 'ExitCodes')]
 		[ValidateNotNull()]
@@ -165,6 +170,8 @@
 				([PSADTNXT.Deployment.DeploymentMethod]::Copy) {
 					$NoCache = $true
 					try {
+						# Copy-ADTFile treats a missing destination with a dot in its name (e.g. 'Tool 2.1') as a file
+						if (-not [System.IO.Directory]::Exists($Target)) { $null = [System.IO.Directory]::CreateDirectory($Target) }
 						Copy-ADTFile -Path ([System.IO.Path]::Combine($adtSession.DirFiles, '*')) -Destination $Target -Recurse
 						$result = [PSADT.ProcessManagement.ProcessResult]::new(0)
 					}
@@ -217,14 +224,14 @@
 			Wait-NXTDeploymentAwaiter -Awaiter $Awaiter
 
 			if ($Criteria) {
-				[System.DateTime]$endTime = [System.DateTime]::Now.AddSeconds(5)
+				[System.DateTime]$endTime = [System.DateTime]::Now.Add($ValidationTimeout)
 				while (-not ([PSADT.Types.InstalledApplication[]]$applications = @(Get-NXTApplication -Criteria $Criteria))) {
 					if ($endTime -lt [System.DateTime]::Now) { break }
 					Start-Sleep -Milliseconds 500
 				}
 				if ($applications.Length -ne 1) {
 					[System.Collections.Hashtable]$errorParams = @{
-						Exception    = [System.Management.Automation.ItemNotFoundException]::new("Application criteria was provided but [$($applications.Length)] applications were found 5s after installation. Must be exactly [1].")
+						Exception    = [System.Management.Automation.ItemNotFoundException]::new("Application criteria was provided but [$($applications.Length)] applications were found within [$($ValidationTimeout.TotalSeconds)s] after installation. Must be exactly [1].")
 						Category     = [System.Management.Automation.ErrorCategory]::InvalidResult
 						ErrorId      = if ($applications.Length -gt 1) { 'MultipleApplicationsFound' } else { 'NoApplicationFound' }
 						TargetObject = $Criteria

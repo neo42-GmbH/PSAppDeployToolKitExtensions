@@ -65,9 +65,16 @@
 				if ([System.IO.Directory]::Exists($appPath) -and
 					-not $ExecutionContext.SessionState.Module.ModuleBase.StartsWith($appPath, [System.StringComparison]::OrdinalIgnoreCase)
 				) {
-					Write-ADTLogEntry -Message "Removing old neo42 package directory [$appPath]."
 					try {
-						[System.IO.Directory]::Delete($appPath, $true)
+						# The current package reuses its own cache directory. Keep the uninstaller backups, as a reinstallation or a later uninstallation depends on them.
+						if ($appPath.TrimEnd('\') -eq $ADTSession.NXT.Package.Directory.FullName.TrimEnd('\')) {
+							Write-ADTLogEntry -Message "Removing old neo42 package directory [$appPath], keeping the uninstaller backups."
+							Get-ChildItem -LiteralPath $appPath -Force | & { process { if ($_.Name -ne 'neo42-Source') { $_ } } } | Remove-Item -Recurse -Force
+						}
+						else {
+							Write-ADTLogEntry -Message "Removing old neo42 package directory [$appPath]."
+							[System.IO.Directory]::Delete($appPath, $true)
+						}
 					}
 					catch [System.IO.DirectoryNotFoundException] {
 						Write-ADTLogEntry -Severity Warning -Message 'It seems the directory was deleted prior to our deletion attempt.'

@@ -12,7 +12,7 @@
 
 - **PackageConfig**: The logic for `ProductGUID` and `RemovePackagesWithSameProductGUID` has been removed and is not present in the new package config format.
 
-- **PackageConfig**: The `AppKillProcesses` value `IsWQL` has been dropped due to incompatibility. To mitigate some of the use cases, support for full paths in process names was added.
+- **PackageConfig**: The `AppKillProcesses` value `IsWQL` has been dropped due to incompatibility. To mitigate some of the use cases, support for full paths in process names was added. Variables in `AppKillProcesses.Name` are now expanded to allow dynamic paths (e.g. `$($global:ProgramFilesDir)\\Vendor\\App.exe`). A literal `$` in a process name must now be escaped with a backtick.
 
 - **DeployApplication**: Custom functions no longer have parameters. If you require access to the deployment data, obtain it from the session object.
 
@@ -125,7 +125,7 @@ The new format improves the following aspects:
 
 - `UserPartRevision` is now optional. If omitted, the revision is calculated from the package version. In the new format it is configured via `Deployment.UserPartRevision`.
 
-- Extension properties extend the native PSADT types like `InstalledApplication` with info parameters like `.InnoSetupInstaller` or `.BurnInstaller` to make working with these objects easier.
+- Extension properties extend the native PSADT types like `InstalledApplication` with info parameters like `.DeploymentMethod`, `.InnoSetupInstaller`, `.BurnInstaller` or `.NullsoftInstaller` to make working with these objects easier.
 
 - `BlockExecution` can now be controlled at the toolkit level, allowing for more widely scoped control.
 

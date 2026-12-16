@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Management.Automation;
+using System.Management.Automation.Language;
 using System.Management.Automation.Runspaces;
 using System.Text;
 using PSADTNXT.Application;
@@ -45,6 +46,14 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 			}
 
 			legacyModel.DisplayNamesToExcludeFromAppSearches = legacyModel.DisplayNamesToExcludeFromAppSearches?.Select(ps.ExpandString).ToList();
+
+			if (legacyModel.AppKillProcesses is List<NxtLegacyAppKillProcessModel> killProcesses)
+			{
+				foreach (var killProcess in killProcesses)
+				{
+					killProcess.Name = ps.ExpandString(killProcess.Name);
+				}
+			}
 
 			if (legacyModel.UninstallKeysToHide is List<NxtLegacyKeyHideModel> hideKeys)
 			{
@@ -189,11 +198,11 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 					{
 						_ = detectionScript.Append("$_.DisplayName");
 						_ = detectionScript.Append(legacyModel.UninstallKeyContainsWildCards ? " -like " : " -eq ");
-						_ = detectionScript.Append($"'{legacyModel.UninstallKey.Replace("'", "''")}'");
+						_ = detectionScript.Append($"'{CodeGeneration.EscapeSingleQuotedStringContent(legacyModel.UninstallKey)}'");
 					}
 					else
 					{
-						_ = detectionScript.Append($"$_.PSChildName -like '{legacyModel.UninstallKey.Replace("'", "''")}'");
+						_ = detectionScript.Append($"$_.PSChildName -like '{CodeGeneration.EscapeSingleQuotedStringContent(legacyModel.UninstallKey)}'");
 					}
 				}
 
@@ -204,7 +213,7 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 						_ = detectionScript.Append(" -and ");
 					}
 					_ = detectionScript.Append("$_.DisplayName -notin @(");
-					_ = detectionScript.Append(string.Join(", ", displayNamesToExclude.Select(name => $"'{name.Replace("'", "''")}'")));
+					_ = detectionScript.Append(string.Join(", ", displayNamesToExclude.Select(name => $"'{CodeGeneration.EscapeSingleQuotedStringContent(name)}'")));
 					_ = detectionScript.Append(')');
 				}
 
@@ -264,6 +273,20 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 			return uint.TryParse(value, out var number)
 				? number
 				: throw new InvalidDataException($"The value [{value}] of [{name}] is not a valid positive number.");
+		}
+
+		/// <summary>
+		/// Parses a comma separated list of exit codes.
+		/// Windows exit codes are unsigned, but processes report them as signed integers, so e.g. 3221225477 (0xC0000005) is converted to -1073741819.
+		/// </summary>
+		private static List<int> ParseLegacyExitCodes(string value, string name)
+		{
+			return [.. value
+				.Split([','], StringSplitOptions.RemoveEmptyEntries)
+				.Where(code => !string.IsNullOrWhiteSpace(code))
+				.Select(code => long.TryParse(code, out var number) && number is >= int.MinValue and <= uint.MaxValue
+					? unchecked((int)number)
+					: throw new InvalidDataException($"The value [{code.Trim()}] of [{name}] is not a valid exit code."))];
 		}
 
 		private static string ParseLegacyDate(string? value, string name)
@@ -372,7 +395,7 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 				{
 					_ = filterScript.Append(isDisplayName ? "$_.DisplayName" : "$_.PSChildName");
 					_ = filterScript.Append(containsWildCards ? " -like " : " -eq ");
-					_ = filterScript.Append($"'{keyToHide.KeyName.Replace("'", "''")}'");
+					_ = filterScript.Append($"'{CodeGeneration.EscapeSingleQuotedStringContent(keyToHide.KeyName)}'");
 				}
 
 				if (excludeList.Count > 0)
@@ -381,7 +404,7 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 					{
 						_ = filterScript.Append(" -and ");
 					}
-					_ = filterScript.Append($"$_.DisplayName -notin @('{string.Join("', '", excludeList.Select(d => d.Replace("'", "''")))}')");
+					_ = filterScript.Append($"$_.DisplayName -notin @('{string.Join("', '", excludeList.Select(d => CodeGeneration.EscapeSingleQuotedStringContent(d)))}')");
 				}
 
 				if (filterScript.Length > 0)
@@ -415,8 +438,12 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 				Arguments = legacyModel.InstPara,
 				Defaults = legacyModel.AppendInstParaToDefaultParameters || string.IsNullOrWhiteSpace(legacyModel.InstPara),
 				LogName = Path.GetFileName(legacyModel.InstLogFile),
-				SuccessCodes = string.IsNullOrWhiteSpace(legacyModel.AcceptedInstallExitCodes) ? [0] : [.. legacyModel.AcceptedInstallExitCodes.Replace("*", "").Split([','], StringSplitOptions.RemoveEmptyEntries).Select(s => int.Parse(s.Trim()))],
-				RebootCodes = string.IsNullOrWhiteSpace(legacyModel.AcceptedInstallRebootCodes) ? [1641, 3010] : [.. legacyModel.AcceptedInstallRebootCodes.Split([','], StringSplitOptions.RemoveEmptyEntries).Select(s => int.Parse(s.Trim()))],
+				SuccessCodes = string.IsNullOrWhiteSpace(legacyModel.AcceptedInstallExitCodes)
+					? [0]
+					: ParseLegacyExitCodes(legacyModel.AcceptedInstallExitCodes.Replace("*", ""), nameof(legacyModel.AcceptedInstallExitCodes)),
+				RebootCodes = string.IsNullOrWhiteSpace(legacyModel.AcceptedInstallRebootCodes)
+					? [1641, 3010]
+					: ParseLegacyExitCodes(legacyModel.AcceptedInstallRebootCodes, nameof(legacyModel.AcceptedInstallRebootCodes)),
 				IgnoreExitCodes = legacyModel.AcceptedInstallExitCodes?.Contains("*") ?? false,
 				Reboot = (RebootAction)legacyModel.Reboot,
 				ReinstallMode = Enum.TryParse<ReinstallMode>(legacyModel.ReinstallMode.Replace("MSIRepair", "Repair"), true, out var reinstallMode) ? reinstallMode : throw new InvalidDataException($"Reinstall mode '{legacyModel.ReinstallMode}' could not be parsed."),
@@ -480,10 +507,10 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 				LogName = Path.GetFileName(legacyModel.UninstLogFile),
 				SuccessCodes = string.IsNullOrWhiteSpace(legacyModel.AcceptedUninstallExitCodes)
 						? [0]
-						: [.. legacyModel.AcceptedUninstallExitCodes.Replace("*", "").Split([','], StringSplitOptions.RemoveEmptyEntries).Select(s => int.Parse(s.Trim()))],
+						: ParseLegacyExitCodes(legacyModel.AcceptedUninstallExitCodes.Replace("*", ""), nameof(legacyModel.AcceptedUninstallExitCodes)),
 				RebootCodes = string.IsNullOrWhiteSpace(legacyModel.AcceptedUninstallRebootCodes)
 						? [1641, 3010]
-						: [.. legacyModel.AcceptedUninstallRebootCodes.Split([','], StringSplitOptions.RemoveEmptyEntries).Select(s => int.Parse(s.Trim()))],
+						: ParseLegacyExitCodes(legacyModel.AcceptedUninstallRebootCodes, nameof(legacyModel.AcceptedUninstallRebootCodes)),
 				IgnoreExitCodes = legacyModel.AcceptedUninstallExitCodes?.Contains("*") ?? false,
 				Reboot = (RebootAction)legacyModel.Reboot,
 				Awaiters = new NxtAwaiterModel

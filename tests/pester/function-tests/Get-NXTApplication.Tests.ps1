@@ -9,6 +9,11 @@ Describe 'Get-NXTApplication' {
 			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterApplication64'; Values = @{ DisplayName = 'neo42 Pester Application 64'; DisplayVersion = '1.0.0' } }
 			@{ View = [Microsoft.Win32.RegistryView]::Registry32; KeyName = 'NxtPesterApplication32'; Values = @{ DisplayName = 'neo42 Pester Application 32'; DisplayVersion = '2.0.0' } }
 			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = $packageGuid; Values = @{ DisplayName = 'neo42 Pester Package'; DisplayVersion = '3.0.0'; neoRegPackagesKeyRef = "SOFTWARE\NxtPesterApplicationPackages\$packageGuid" } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterMsi'; Values = @{ DisplayName = 'neo42 Pester MSI'; WindowsInstaller = 1 } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterBurn'; Values = @{ DisplayName = 'neo42 Pester Burn'; BundleCachePath = 'C:\NxtPesterBurn\setup.exe'; EngineVersion = '3.14.0.0' } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterInno_is1'; Values = @{ DisplayName = 'neo42 Pester Inno' } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterApostrophe'; Values = @{ DisplayName = "neo42 Pester's App" } }
+			@{ View = [Microsoft.Win32.RegistryView]::Registry64; KeyName = 'NxtPesterTypographicApostrophe'; Values = @{ DisplayName = "neo42 Pester$([System.Char]0x2019)s App" } }
 		)
 
 		function Remove-MockApplication {
@@ -71,6 +76,19 @@ Describe 'Get-NXTApplication' {
 		}
 	}
 
+	Context 'When using the DeploymentMethod property' {
+		It 'Should return <Method> for the application <Identifier>' -ForEach @(
+			@{ Identifier = 'NxtPesterMsi'; Method = 'MSI' }
+			@{ Identifier = 'NxtPesterBurn'; Method = 'Burn' }
+			@{ Identifier = 'NxtPesterInno_is1'; Method = 'InnoSetup' }
+			@{ Identifier = 'NxtPesterApplication64'; Method = 'Setup' }
+		) {
+			$result = (Get-NXTApplication -Identifier $Identifier).DeploymentMethod
+			$result | Should -BeOfType ([PSADTNXT.Deployment.DeploymentMethod])
+			$result | Should -Be $Method
+		}
+	}
+
 	Context 'When using the package store' {
 		It 'Should return the package application' {
 			(Get-NXTApplication -Store Package -Identifier $packageGuid).DisplayName | Should -Be 'neo42 Pester Package'
@@ -113,6 +131,15 @@ Describe 'Get-NXTApplication' {
 
 		It 'Should handle names with quotes' {
 			Get-NXTApplication -Name "neo42 Pester's Application" | Should -BeNullOrEmpty
+		}
+
+		It 'Should return the application for a name with <Description>' -ForEach @(
+			@{ Description = 'an apostrophe'; Name = "neo42 Pester's App" }
+			@{ Description = 'a typographic apostrophe'; Name = "neo42 Pester$([System.Char]0x2019)s App" }
+		) {
+			$result = @(Get-NXTApplication -Name $Name)
+			$result | Should -HaveCount 1
+			$result[0].DisplayName | Should -BeExactly $Name
 		}
 	}
 

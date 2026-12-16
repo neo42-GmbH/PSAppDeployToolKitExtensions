@@ -69,9 +69,13 @@ return $MyInvocation
 			$params['AppRevision'] | Should -Be 3
 			$params['AppScriptAuthor'] | Should -Be 'neo42 Pester'
 			$params['AppScriptDate'] | Should -Be ([System.DateTime]::new(2026, 1, 31))
-			$params['AppProcessesToClose'][0].Name | Should -Be 'notepad'
-			$params['AppProcessesToClose'][0].Description | Should -Be 'Editor'
 			$params['PackageConfig'].Package.Name | Should -Be 'Pester Package'
+		}
+
+		It 'Should not provide the close processes to the session' {
+			# Process handling is done by the extensions, so PSADT must not detect or close the configured processes itself
+			$params['PackageConfig'].CloseProcesses[0].Name | Should -Be 'notepad'
+			$params.ContainsKey('AppProcessesToClose') | Should -BeFalse
 		}
 
 		It 'Should reflect the script directory' {

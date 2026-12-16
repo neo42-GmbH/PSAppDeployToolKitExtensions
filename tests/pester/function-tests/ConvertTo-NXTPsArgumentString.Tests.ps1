@@ -156,6 +156,34 @@ Describe 'ConvertTo-NXTPsArgumentString' {
 			# Assert
 			$result | Should -Match '-CustomEscaped:''Value with "apostrophes" inside'''
 		}
+
+		It 'Should pass the <Type> [<Value>] unchanged to PowerShell if single quotes are used' -ForEach @(
+			@{ Type = 'string'; Value = "Sid's Tool" }
+			@{ Type = 'string'; Value = "Cap$([System.Char]0x2019)n Proto" }
+			@{ Type = 'string'; Value = "Cap$([System.Char]0x2019)n" }
+			@{ Type = 'string'; Value = "$([System.Char]0x2018)quoted$([System.Char]0x2019)" }
+			@{ Type = 'file'; Value = [System.IO.FileInfo]"C:\Sid's Tool\Cap$([System.Char]0x2019)n.exe" }
+			@{ Type = 'array'; Value = @("Cap$([System.Char]0x2019)n", "Sid's") }
+		) {
+			# Act
+			[System.String]$result = ConvertTo-NXTPsArgumentString -InputObject @{ 'Value' = $Value } -StringDelimiter "'"
+
+			# Assert - Evaluate the argument string like PowerShell would do it
+			$received = & ([System.Management.Automation.ScriptBlock]::Create("& { param(`$Value) `$Value } $result"))
+			$received | Should -BeExactly @($Value | ForEach-Object -Process { $_.ToString() })
+		}
+
+		It 'Should quote dictionary keys with typographic quotes' {
+			# Arrange
+			[System.String]$key = "Cap$([System.Char]0x2019)n"
+
+			# Act
+			[System.String]$result = ConvertTo-NXTPsArgumentString -InputObject @{ 'Value' = @{ $key = 'Proto' } } -StringDelimiter "'"
+
+			# Assert
+			$received = & ([System.Management.Automation.ScriptBlock]::Create("& { param(`$Value) `$Value } $result"))
+			$received[$key] | Should -Be 'Proto'
+		}
 	}
 
 	Context 'When using with pipeline input' {

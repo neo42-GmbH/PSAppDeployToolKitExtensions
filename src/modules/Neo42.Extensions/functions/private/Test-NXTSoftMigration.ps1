@@ -46,7 +46,7 @@
 			}
 
 			if ($Scope -contains 'Package') {
-				if (([PSADTNXT.Package.NxtRegisteredPackage]$registeredPackage = Get-NXTRegisteredPackage -ADTSession $ADTSession) -and
+				if (([PSADTNXT.Package.NxtRegisteredPackage]$registeredPackage = Get-NXTRegisteredPackage -ADTSession $ADTSession -WarningAction SilentlyContinue) -and
 					(Compare-NXTVersion -Version $registeredPackage.Version -Target $ADTSession.AppVersion) -ne [PSADTNXT.Application.VersionCompareResult]::Update
 				) {
 					$errors.Add("The registered package version [$($registeredPackage.Version)] is higher or equals than the current package version [$($ADTSession.AppVersion)].")
@@ -55,6 +55,7 @@
 
 			if ($Scope -contains 'Detection') {
 				[System.String]$targetVersion = $null
+				[PSADTNXT.Application.VersionMatchMode]$versionMatchMode = [PSADTNXT.Application.VersionMatchMode]::Exact
 				switch ($ADTSession.NXT.SoftMigration.Mode) {
 					{ $_ -eq [PSADTNXT.Deployment.SoftMigrationDetectionMode]::Custom -or $null -ne $ADTSession.NXT.SoftMigration.Result } {
 						Write-ADTLogEntry -Message 'Using custom Soft Migration result for detection.'
@@ -99,6 +100,7 @@
 						}
 						elseif ($ADTSession.NXT.Detection.Application) {
 							$targetVersion = $ADTSession.NXT.Detection.Application.DisplayVersion
+							$versionMatchMode = $ADTSession.NXT.Detection.VersionMatchMode
 						}
 					}
 					default {
@@ -115,7 +117,7 @@
 				# If versions are available, compare them
 				if (-not [System.String]::IsNullOrWhiteSpace($targetVersion) -and
 					-not [System.String]::IsNullOrWhiteSpace($ADTSession.NXT.SoftMigration.Version) -and
-					(Compare-NXTVersion -Version $ADTSession.NXT.SoftMigration.Version -Target $targetVersion) -eq [PSADTNXT.Application.VersionCompareResult]::Downgrade
+					(Compare-NXTVersion -Version $targetVersion -Target $ADTSession.NXT.SoftMigration.Version -VersionMatchMode $versionMatchMode) -eq [PSADTNXT.Application.VersionCompareResult]::Update
 				) {
 					$errors.Add("The detected version [$targetVersion] is lower the required version [$($ADTSession.NXT.SoftMigration.Version)].")
 				}

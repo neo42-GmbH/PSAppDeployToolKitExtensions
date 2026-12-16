@@ -5,9 +5,10 @@
 	.DESCRIPTION
 	Like WinGet, the uninstaller is determined by the installed application rather than the installer, as both may differ (e.g. an EXE installer that installs an MSI).
 	The method is resolved in the following order:
-	1. The installed application, if its type can be identified (MSI, AppX, Burn, Inno Setup).
+	1. The installed application, if its type can be identified (MSI, AppX, Burn, Inno Setup, Nullsoft).
 	2. The installer type of the AppsAndFeatures entries in the WinGet manifest, if all entries agree on one type.
-	3. The deployment method of the installer.
+	3. Setup, which uses the registered uninstall string as it is.
+	Installers like Nullsoft, Inno Setup or BitRock run a script that may register any uninstaller (e.g. a regsvr32.exe call), so their method is not used as fallback.
 	.PARAMETER Model
 	The WinGet manifest model.
 	.PARAMETER DeploymentMethod
@@ -21,9 +22,6 @@
 		[Parameter(Mandatory)]
 		[PSADTNXT.WinGet.Configuration.WinGetConfigModel]
 		$Model,
-		[Parameter(Mandatory)]
-		[PSADTNXT.Deployment.DeploymentMethod]
-		$DeploymentMethod,
 		[AllowNull()]
 		[PSADT.Types.InstalledApplication]
 		$Application
@@ -34,24 +32,12 @@
 	process {
 		try {
 			# The installed application is the most reliable source, if its type can be identified
-			if ($Application) {
-				[System.Nullable[PSADTNXT.Deployment.DeploymentMethod]]$applicationMethod = if ($Application.WindowsInstaller) {
-					[PSADTNXT.Deployment.DeploymentMethod]::MSI
-				}
-				elseif ($Application.Store -eq [PSADTNXT.Application.ApplicationStore]::AppX) {
-					[PSADTNXT.Deployment.DeploymentMethod]::AppX
-				}
-				elseif ($Application.BurnInstaller) {
-					[PSADTNXT.Deployment.DeploymentMethod]::Burn
-				}
-				elseif ($Application.InnoSetupInstaller) {
-					[PSADTNXT.Deployment.DeploymentMethod]::InnoSetup
-				}
-
-				if ($null -ne $applicationMethod) {
-					Write-ADTLogEntry -Message "Using the [$applicationMethod] uninstall method based on the installed application [$($Application.DisplayName)]."
-					return $applicationMethod
-				}
+			# The DeploymentMethod property is not used, because its fallback to Setup would hide that the type is unknown
+			if ($Application -and
+				$null -ne ([System.Nullable[PSADTNXT.Deployment.DeploymentMethod]]$applicationMethod = [PSADTNXT.Extensions.NxtPsadtExtensions]::GetDeploymentMethod($Application))
+			) {
+				Write-ADTLogEntry -Message "Using the [$applicationMethod] uninstall method based on the installed application [$($Application.DisplayName)]."
+				return $applicationMethod
 			}
 
 			# The manifest declares the installer type of the AppsAndFeatures entries, if it differs from the installer
@@ -68,8 +54,8 @@
 				return $entryMethod
 			}
 
-			Write-ADTLogEntry -Message "Using the [$DeploymentMethod] uninstall method of the installer."
-			return $DeploymentMethod
+			Write-ADTLogEntry -Message 'The uninstall method could not be identified. Using the [Setup] method.'
+			return [PSADTNXT.Deployment.DeploymentMethod]::Setup
 		}
 		catch {
 			Invoke-ADTFunctionErrorHandler -Cmdlet $PSCmdlet -SessionState $ExecutionContext.SessionState -ErrorRecord $_

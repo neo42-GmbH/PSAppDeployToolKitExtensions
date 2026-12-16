@@ -4,10 +4,14 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using Microsoft.Dism.Commands;
 using Microsoft.Win32;
+using PSADT.ProcessManagement;
 using PSADT.Types;
 using PSADTNXT.Application;
+using PSADTNXT.Deployment;
 using PSADTNXT.Package;
 using PSADTNXT.Shell;
 
@@ -25,6 +29,11 @@ namespace PSADTNXT.Extensions
 		public const string HIDDEN_BY_PACKAGE_VALUE = "neoHiddenByPackage";
 
 		private static readonly ReadOnlyDictionary<string, object?> _emptyRawValues = new(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase));
+
+		/// <summary>
+		/// Values derived from an <see cref="InstalledApplication"/>, cached per instance. Keys are compared by reference and entries are removed when their instance is garbage collected.
+		/// </summary>
+		private static readonly ConditionalWeakTable<InstalledApplication, InstalledApplicationCache> _instanceCache = new();
 
 		/// <summary>
 		/// Converts a <see cref="RegistryKey"/> to an <see cref="InstalledApplication"/> object.
@@ -45,16 +54,15 @@ namespace PSADTNXT.Extensions
 			}
 
 			var keyPath = key.ToPSProviderPath();
-			var keyName = Path.GetFileName(keyPath);
-			var keyParent = Path.GetDirectoryName(keyPath)!;
+			var separatorIndex = keyPath.LastIndexOf('\\');
+			var keyName = keyPath.Substring(separatorIndex + 1);
+			var keyParent = keyPath.Substring(0, separatorIndex);
 			var uninstallString = (string?)key.GetValue("UninstallString");
 			var quietUninstallString = (string?)key.GetValue("QuietUninstallString");
-			var windowsInstaller = Guid.TryParse(key.Name.Split('\\').Last(), out var productCode) &&
-				(
-					(key.GetValue("WindowsInstaller") is int windowsInstallerKeyValue && windowsInstallerKeyValue == 1) ||
-					uninstallString?.ToString().IndexOf("msiexec.exe", StringComparison.OrdinalIgnoreCase) >= 0 ||
-					quietUninstallString?.ToString().IndexOf("msiexec.exe", StringComparison.OrdinalIgnoreCase) >= 0
-				);
+			var windowsInstaller =
+				(key.GetValue("WindowsInstaller") is int windowsInstallerKeyValue && windowsInstallerKeyValue != 0) ||
+				uninstallString?.IndexOf("msiexec", StringComparison.OrdinalIgnoreCase) >= 0 ||
+				quietUninstallString?.IndexOf("msiexec", StringComparison.OrdinalIgnoreCase) >= 0;
 
 			DirectoryInfo? installSource = null;
 			try
@@ -96,7 +104,7 @@ namespace PSADTNXT.Extensions
 				keyPath,
 				keyParent,
 				keyName,
-				windowsInstaller ? productCode : null,
+				windowsInstaller ? GetMsiProductCode(keyName, quietUninstallString, uninstallString) : null,
 				displayName,
 				(string?)key.GetValue("DisplayVersion"),
 				uninstallString,
@@ -111,6 +119,38 @@ namespace PSADTNXT.Extensions
 				windowsInstaller,
 				key.View != RegistryView.Registry32 && Environment.Is64BitOperatingSystem
 			);
+		}
+
+		/// <summary>
+		/// Gets the product code from the key name, if it is a GUID, or else the first GUID argument of the uninstall strings (best effort),
+		/// e.g. for entries like <c>{GUID}.msq</c> with <c>MsiExec.exe /X {GUID}</c>.
+		/// </summary>
+		private static Guid? GetMsiProductCode(string? keyName, params string?[] commandLines)
+		{
+			if (Guid.TryParse(keyName, out var productCode))
+			{
+				return productCode;
+			}
+
+			foreach (var commandLine in commandLines)
+			{
+				if (commandLine is null || string.IsNullOrWhiteSpace(commandLine))
+				{
+					continue;
+				}
+
+				foreach (var argument in CommandLineUtilities.CommandLineToArgumentList(commandLine))
+				{
+					// The product code is a separate argument ('/X {GUID}') or attached to a switch ('/X{GUID}')
+					var start = argument.Length > 0 && (argument[0] == '/' || argument[0] == '-') ? argument.IndexOf('{') : 0;
+					if (start >= 0 && Guid.TryParse(argument.Substring(start), out productCode))
+					{
+						return productCode;
+					}
+				}
+			}
+
+			return null;
 		}
 
 		/// <summary>
@@ -159,12 +199,100 @@ namespace PSADTNXT.Extensions
 
 		public static bool IsInnoSetupInstaller(this InstalledApplication application)
 		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
 			return application.IsArp() && application.PSChildName.EndsWith("_is1");
 		}
 
+		/// <summary>
+		/// Gets whether the application is a WiX Burn bundle.
+		/// Burn writes BundleCachePath and EngineVersion together with the DisplayName in WiX 3.8+ and 4+, so every visible bundle key carries both.
+		/// The BundleProviderKey is not used, because it is optional and may differ from the key name (e.g. Visual C++ Redistributable).
+		/// </summary>
 		public static bool IsBurnInstaller(this InstalledApplication application)
 		{
-			return application.TryGetRawValue<string>("BundleProviderKey", out var providerKey) && providerKey.Equals(application.PSChildName, StringComparison.OrdinalIgnoreCase);
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
+			return GetOrAddCachedValue(ref application.GetCache().BurnInstaller, application, static app =>
+			{
+				using var key = OpenKey(app);
+				return key?.GetValue("BundleCachePath") is not null && key.GetValue("EngineVersion") is not null;
+			});
+		}
+
+		/// <summary>
+		/// Gets whether the application was installed by a Nullsoft (NSIS) installer.
+		/// NSIS leaves no reliable trace in the uninstall key, so the uninstaller is identified by the ".ndata" section of the NSIS stub.
+		/// Non-ARP entries, MSI and Inno Setup are rejected without file access. The result of the file check is cached for the lifetime of the <paramref name="application"/> instance.
+		/// </summary>
+		public static bool IsNullsoftInstaller(this InstalledApplication application)
+		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
+			return !application.WindowsInstaller && application.IsArp() && !application.IsInnoSetupInstaller() &&
+				GetOrAddCachedValue(ref application.GetCache().NullsoftInstaller, application, HasNullsoftUninstaller);
+		}
+
+		/// <summary>
+		/// Checks whether the uninstaller of the application is an NSIS executable.
+		/// </summary>
+		/// <returns><see langword="false"/> if the uninstall string does not start with an absolute path to an existing executable or the file cannot be read.</returns>
+		/// <remarks>
+		/// PSADT keeps the file path of the uninstall string as written, so environment variables are expanded here.
+		/// <see cref="object.ToString"/> returns that original path, whereas <see cref="FileSystemInfo.FullName"/> would resolve a relative path against the current directory.
+		/// </remarks>
+		private static bool HasNullsoftUninstaller(InstalledApplication application)
+		{
+			var filePath = application.UninstallStringFilePath ?? application.QuietUninstallStringFilePath;
+			if (filePath is null)
+			{
+				return false;
+			}
+
+			try
+			{
+				var uninstaller = Environment.ExpandEnvironmentVariables(filePath.ToString());
+				if (!uninstaller.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !Path.IsPathRooted(uninstaller))
+				{
+					return false;
+				}
+
+				var file = new FileInfo(uninstaller);
+				return file.Exists && file.GetPortableExecutableSectionNames().Contains(".ndata");
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException)
+			{
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Gets the deployment method matching the installer technology of the application.
+		/// The Nullsoft check is last, because it may have to read the uninstaller file.
+		/// </summary>
+		/// <returns>The deployment method, or <see langword="null"/> if the installer technology cannot be identified.</returns>
+		public static DeploymentMethod? GetDeploymentMethod(this InstalledApplication application)
+		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
+			return application.WindowsInstaller ? DeploymentMethod.MSI
+				: application.GetApplicationStore() == ApplicationStore.AppX ? DeploymentMethod.AppX
+				: application.IsBurnInstaller() ? DeploymentMethod.Burn
+				: application.IsInnoSetupInstaller() ? DeploymentMethod.InnoSetup
+				: application.IsNullsoftInstaller() ? DeploymentMethod.Nullsoft
+				: null;
 		}
 
 		/// <summary>
@@ -249,6 +377,11 @@ namespace PSADTNXT.Extensions
 		/// </summary>
 		public static bool IsHiddenByPackage(this InstalledApplication application)
 		{
+			if (application is null)
+			{
+				throw new ArgumentNullException(nameof(application));
+			}
+
 			return application.GetRawValue(HIDDEN_BY_PACKAGE_VALUE) is not null;
 		}
 
@@ -266,7 +399,15 @@ namespace PSADTNXT.Extensions
 			return application.IsArp() ? application.PSPath.ToRegistryKeyFromPSProviderPath() : null;
 		}
 
+		/// <summary>
+		/// Gets the store the application was read from. The result is cached for the lifetime of the <paramref name="application"/> instance.
+		/// </summary>
 		public static ApplicationStore GetApplicationStore(this InstalledApplication application)
+		{
+			return GetOrAddCachedValue(ref application.GetCache().Store, application, ResolveApplicationStore);
+		}
+
+		private static ApplicationStore ResolveApplicationStore(InstalledApplication application)
 		{
 #pragma warning disable CA2249 // Use of string.IndexOf is required for net framework
 			if (application.PSParentPath.IndexOf(PROVISIONED_PACKAGE_SUBKEY, StringComparison.OrdinalIgnoreCase) >= 0)
@@ -281,6 +422,18 @@ namespace PSADTNXT.Extensions
 
 			// Default to ARP store
 			return application.Is64BitApplication ? ApplicationStore.ARP64 : ApplicationStore.ARP32;
+		}
+
+		/// <summary>
+		/// Gets the upgrade code of a Windows Installer application. The result is cached for the lifetime of the <paramref name="application"/> instance.
+		/// </summary>
+		/// <returns>The upgrade code, or <see langword="null"/> if the application is no Windows Installer application or has no upgrade code.</returns>
+		[Obsolete("Implemented in 4.2.0")]
+		public static Guid? GetUpgradeCode(this InstalledApplication application)
+		{
+			return GetOrAddCachedValue(ref application.GetCache().UpgradeCode, application, static app =>
+				app.WindowsInstaller && app.ProductCode is Guid productCode ? GetUpgradeCode(productCode) : null
+			);
 		}
 
 		[Obsolete("Implemented in 4.2.0")]
@@ -386,6 +539,56 @@ namespace PSADTNXT.Extensions
 		private static bool IsArp(this InstalledApplication application)
 		{
 			return application.PSParentPath.EndsWith(@"\Microsoft\Windows\CurrentVersion\Uninstall", StringComparison.OrdinalIgnoreCase);
+		}
+
+		/// <summary>
+		/// Gets the cache of the application instance, creating it on first access.
+		/// </summary>
+		private static InstalledApplicationCache GetCache(this InstalledApplication application)
+		{
+			return _instanceCache.GetOrCreateValue(application ?? throw new ArgumentNullException(nameof(application)));
+		}
+
+		/// <summary>
+		/// Gets the value of a cache slot, computing and storing it on first access.
+		/// Concurrent first accesses may compute the value more than once, but always store a complete value.
+		/// </summary>
+		/// <param name="slot">The field of the <see cref="InstalledApplicationCache"/> that holds the value.</param>
+		/// <param name="application">The application to compute the value for.</param>
+		/// <param name="factory">Computes the value.</param>
+		private static T GetOrAddCachedValue<T>(ref CachedValue<T>? slot, InstalledApplication application, Func<InstalledApplication, T> factory)
+		{
+			var cached = Volatile.Read(ref slot);
+			if (cached is null)
+			{
+				cached = new CachedValue<T>(factory(application));
+				Volatile.Write(ref slot, cached);
+			}
+
+			return cached.Value;
+		}
+
+		/// <summary>
+		/// Values derived from one <see cref="InstalledApplication"/> instance. Each field is a slot for <see cref="GetOrAddCachedValue"/> and is <see langword="null"/> until first computed.
+		/// Only cache values that cannot change during the lifetime of an instance.
+		/// </summary>
+		private sealed class InstalledApplicationCache
+		{
+			public CachedValue<bool>? BurnInstaller;
+
+			public CachedValue<bool>? NullsoftInstaller;
+
+			public CachedValue<ApplicationStore>? Store;
+
+			public CachedValue<Guid?>? UpgradeCode;
+		}
+
+		/// <summary>
+		/// An immutable computed value. A reference type, so a slot can be published atomically and <see langword="null"/> means "not computed yet", even if the value itself is <see langword="null"/>.
+		/// </summary>
+		private sealed class CachedValue<T>(T value)
+		{
+			public T Value { get; } = value;
 		}
 	}
 }

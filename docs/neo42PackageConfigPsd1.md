@@ -218,6 +218,7 @@ Detects the main application that the package manages. Detection decides between
 | `Enabled` | bool | | `$false` | `$true`: the detection result is evaluated during the deployment. `$false`: the default installation and uninstallation always run and no result verification takes place. |
 | `Version` | string | | | Expected version of the installed application, compared with its `DisplayVersion`. Does not need to be a strict version. |
 | `UsePackageVersion` | bool | | `$false` | Use `Package.Version` as expected version. Takes precedence over `Version`. |
+| `VersionMatchMode` | enum | | `Exact` | `Exact`: all parts and labels must match, missing parts are treated as `0`. `TargetPrecision`: only the parts and labels specified by the expected version must match, e.g. `8.20.1.4711` and `ad 8.20.1` match `8.20.1`. Also used by [SoftMigration](#softmigration) in mode `Detection`. |
 | `Hide` | bool | | `$true` | Hide the detected application in Add/Remove Programs after the installation. Only applies to `ARP*` stores. |
 | `Criteria` | [criteria](#application-criteria) | | | The application to detect. Must match **at most one** application, otherwise the deployment fails. If omitted while `Enabled` is `$true`, detection must be implemented in a hook by setting `$adtSession.NXT.Detection.IsInstalled`. |
 
@@ -324,7 +325,7 @@ Parent: `/Deployment/Installation/`
 | `Awaiters` | hashtable | | | Conditions to wait for after the installer finished. See [Awaiters](#awaiters). |
 | `UserPart` | bool | | `$false` | Run the user part after the installation. An Active Setup entry is created for users logging on later; users that are logged on run it immediately. The user part logic is implemented in the hooks `CustomInstallUserPartBegin` / `CustomInstallUserPartEnd`. |
 
-If [Detection](#detection) has `Criteria`, exactly one matching application must be found within 5 seconds after the installer finished, otherwise the installation fails.
+If [Detection](#detection) has `Criteria`, exactly one matching application must be found within 60 seconds after the installer finished, otherwise the installation fails. After an uninstallation, the application must be gone within the same time. The deployment continues as soon as the condition is met.
 
 #### Uninstallation
 
