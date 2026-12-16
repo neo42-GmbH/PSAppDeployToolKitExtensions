@@ -113,12 +113,12 @@ jobs:
             if ('${{ steps.release-info.outputs.PRE_RELEASE_SUFFIX }}' -ne '') {
               $moduleContent = $moduleContent -replace '#\s*(Prerelease\s*=\s*)''''', '$1''${{ steps.release-info.outputs.PRE_RELEASE_SUFFIX }}'''
             }
-            Set-Content -Path $_.FullName -Value $moduleContent -Encoding UTF8
+            Set-Content -Path $_.FullName -Value $moduleContent -Encoding utf8BOM
           }
 
           $deployContent = Get-Content -Raw -Path './build/Deploy-Application.ps1'
           $deployContent = $deployContent -replace '(Version\s*:)\s*0\.0\.0\.0', '$1 ${{ steps.release-info.outputs.RELEASE_VERSION }}'
-          Set-Content -Path './build/Deploy-Application.ps1' -Value $deployContent -Encoding UTF8
+          Set-Content -Path './build/Deploy-Application.ps1' -Value $deployContent -Encoding utf8BOM
 
       - name: compile-library
         shell: pwsh

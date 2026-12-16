@@ -100,7 +100,7 @@ foreach($sourceItem in $Source) {
 		}
 
 	# Export module
-	Set-Content -Path $module.FullName -Value $moduleContent.ToString() -NoNewline -Encoding UTF8
+	[System.IO.File]::WriteAllText($module.FullName, $moduleContent.ToString(), [System.Text.UTF8Encoding]::new($true))
 
 	#Test the module
 	$parserErrors = @()
@@ -131,7 +131,8 @@ foreach($sourceItem in $Source) {
 	}
 
 	# Export module
-	Set-Content -Path $manifest.FullName -Value $manifestContent -NoNewline -Encoding UTF8
+	# The BOM is required. Without it, the signature hash depends on the ANSI code page of the system and is invalid on e.g. Chinese systems
+	[System.IO.File]::WriteAllText($manifest.FullName, $manifestContent, [System.Text.UTF8Encoding]::new($true))
 
 	#Test the module
 	$null = [System.Management.Automation.Language.Parser]::ParseFile($manifest.FullName, [ref]$null, [ref]$parserErrors)
