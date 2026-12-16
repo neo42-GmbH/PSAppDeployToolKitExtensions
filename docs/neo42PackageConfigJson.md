@@ -112,6 +112,7 @@ Only the following values are expanded (each list entry of a collection is expan
 - `SoftMigration.File.FullNameToCheck`, `SoftMigration.File.VersionToCheck`
 - `CommonDesktopShortcutsToDelete`
 - `CommonStartMenuShortcutsToCopyToCommonDesktop.Source`, `.TargetName`
+- `AppKillProcesses.Name`
 - `UninstallKeysToHide.KeyName`, `.KeyNameIsDisplayName`, `.KeyNameContainsWildCards`, `.DisplayNamesToExcludeFromHiding`
 - `PackageSpecificVariablesRaw.Value` (only if `ExpandVariables` is `true`)
 
@@ -390,11 +391,11 @@ Parent: `/DependentPackages/` – optional list, translated to `Requirements`. A
 
 Parent: `/AppKillProcesses/` – optional list, translated to `CloseProcesses`. An empty list (`[]`) is allowed.
 
-| Value | Type | Req. | Description |
-|:------|:-----|:----:|:------------|
-| `Name` | string | ✔ | Process file name (with or without `.exe`) or a full path to the executable. Must be a valid path. |
-| `Description` | string | | Text shown in the process close list of the dialog instead of the file description. |
-| `IsWQL` | bool | | 🛑 WQL queries are **not supported**. If set to `true` the configuration is rejected with a `NotSupportedException`. Use the PSD1 format, which supports full paths in process names. |
+| Value | Type | Req. | Expand | Description |
+|:------|:-----|:----:|:------:|:------------|
+| `Name` | string | ✔ | 🔤 | Process file name (with or without `.exe`) or a full path to the executable (e.g. `$($global:ProgramFilesDir)\\Vendor\\App.exe`). Must be a valid path after expansion. |
+| `Description` | string | | | Text shown in the process close list of the dialog instead of the file description. |
+| `IsWQL` | bool | | | 🛑 WQL queries are **not supported**. If set to `true` the configuration is rejected with a `NotSupportedException`. Use the PSD1 format, which supports full paths in process names. |
 
 **`BlockExecution`** (parent `/`, bool) controls whether the defined processes are blocked from starting during the (un)installation. It is applied to every entry and translated to `AllowBlocking`. Blocking can additionally be controlled in the toolkit configuration.
 

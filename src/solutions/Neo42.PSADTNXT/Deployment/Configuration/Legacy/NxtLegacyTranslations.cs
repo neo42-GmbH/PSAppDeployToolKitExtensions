@@ -47,6 +47,14 @@ namespace PSADTNXT.Deployment.Configuration.Legacy
 
 			legacyModel.DisplayNamesToExcludeFromAppSearches = legacyModel.DisplayNamesToExcludeFromAppSearches?.Select(ps.ExpandString).ToList();
 
+			if (legacyModel.AppKillProcesses is List<NxtLegacyAppKillProcessModel> killProcesses)
+			{
+				foreach (var killProcess in killProcesses)
+				{
+					killProcess.Name = ps.ExpandString(killProcess.Name);
+				}
+			}
+
 			if (legacyModel.UninstallKeysToHide is List<NxtLegacyKeyHideModel> hideKeys)
 			{
 				foreach (var hideKey in hideKeys)
