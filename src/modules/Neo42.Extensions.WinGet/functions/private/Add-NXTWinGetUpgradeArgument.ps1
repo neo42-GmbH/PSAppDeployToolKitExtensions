@@ -3,7 +3,7 @@
 	.SYNOPSIS
 	Adds the upgrade switches of the WinGet manifest to the install arguments, if an older version of the application is installed.
 	.DESCRIPTION
-	Called by the deployment hooks right before the installation. If the old version was uninstalled before, the installation is no upgrade.
+	Called by the deployment hooks right before the installation. Relies on the detection status, which is also updated if the old version was uninstalled before.
 	#>
 	[CmdletBinding()]
 	param ()
@@ -19,9 +19,7 @@
 			[PSADTNXT.Deployment.NxtInstallationDetection]$detection = $adtSession.NXT.Detection
 			if (-not $arguments.HasUpgradeSwitches -or
 				-not $detection.IsInstalled -or
-				-not $detection.Application -or
-				$detection.VersionStatus -ne [PSADTNXT.Application.VersionCompareResult]::Update -or
-				-not (Get-NXTApplication -Store $detection.Application.Store -Identifier $detection.Application.PSChildName)
+				$detection.VersionStatus -ne [PSADTNXT.Application.VersionCompareResult]::Update
 			) {
 				return
 			}

@@ -45,6 +45,8 @@
 	.PARAMETER LogFileName
 	The path to the log file ending with a .log extension.
 	This file will reside in the log directory of the ADT session.
+	.PARAMETER NoLog
+	Do not add any log arguments to the process. Use it to define the log file with the arguments instead. Cannot be combined with LogFileName. Has no effect for the MSI method, as Start-ADTMsiProcess always writes a log.
 	.PARAMETER SuccessExitCodes
 	The exit codes that indicate a successful uninstallation.
 	Defaults to the success exit codes of the active session.
@@ -90,52 +92,76 @@
 	[OutputType([PSADT.ProcessManagement.ProcessResult])]
 	param (
 		[Parameter(ParameterSetName = 'PackageExitCodes', Position = 0, Mandatory, ValueFromPipeline)]
+		[Parameter(ParameterSetName = 'PackageExitCodesNoLog', Position = 0, Mandatory, ValueFromPipeline)]
 		[Parameter(ParameterSetName = 'PackageIgnoreExitCodes', Position = 0, Mandatory, ValueFromPipeline)]
+		[Parameter(ParameterSetName = 'PackageIgnoreExitCodesNoLog', Position = 0, Mandatory, ValueFromPipeline)]
 		[ValidateNotNull()]
 		[PSADTNXT.Package.NxtRegisteredPackage]
 		$Package,
 		[Parameter(ParameterSetName = 'ApplicationExitCodes', Position = 0, Mandatory, ValueFromPipeline)]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog', Position = 0, Mandatory, ValueFromPipeline)]
 		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodes', Position = 0, Mandatory, ValueFromPipeline)]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodesNoLog', Position = 0, Mandatory, ValueFromPipeline)]
 		[ValidateNotNull()]
 		[PSADT.Types.InstalledApplication]
 		$Application,
 
 		[Parameter(ParameterSetName = 'ManualExitCodes', Position = 0)]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog', Position = 0)]
 		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes', Position = 0)]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog', Position = 0)]
 		[ValidateNotNullOrEmpty()]
 		[Alias('Path', 'FullName')]
 		[System.String]
 		$Target,
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog')]
 		[ValidateNotNull()]
 		[PSADTNXT.Application.NxtApplicationCriteria]
 		$Criteria,
 
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodesNoLog')]
 		[PSADTNXT.Deployment.DeploymentMethod]
 		$Method = 'Setup',
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodesNoLog')]
 		[ValidateNotNull()]
 		[System.String[]]
 		$ArgumentList,
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodesNoLog')]
 		[ValidateNotNull()]
 		[System.String[]]
 		$AdditionalArgumentList,
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodesNoLog')]
 		[ValidateScript({ [System.IO.Path]::IsPathRooted($_) })]
 		[PSDefaultValue(Help = 'The package directory.')]
 		[System.String]
@@ -149,33 +175,59 @@
 		[System.TimeSpan]
 		$ValidationTimeout = '00:01:00',
 
+		[Parameter(ParameterSetName = 'PackageExitCodes')]
+		[Parameter(ParameterSetName = 'PackageIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes')]
 		[PSDefaultValue(Value = 'ID.$deploymentTimestamp.log')]
 		[ValidateScript({ $_ -like '*.log' })]
 		[System.String]
 		$LogFileName,
+		[Parameter(ParameterSetName = 'PackageExitCodesNoLog', Mandatory)]
+		[Parameter(ParameterSetName = 'PackageIgnoreExitCodesNoLog', Mandatory)]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog', Mandatory)]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodesNoLog', Mandatory)]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog', Mandatory)]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog', Mandatory)]
+		[System.Management.Automation.SwitchParameter]
+		$NoLog,
 
 		[Parameter(ParameterSetName = 'PackageExitCodes')]
+		[Parameter(ParameterSetName = 'PackageExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[ValidateNotNull()]
 		[PSDefaultValue(Help = 'The success exit codes of the active session.')]
 		[System.Int32[]]
 		$SuccessExitCodes = (Get-ADTSession).AppSuccessExitCodes,
 		[Parameter(ParameterSetName = 'PackageExitCodes')]
+		[Parameter(ParameterSetName = 'PackageExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[ValidateNotNull()]
 		[PSDefaultValue(Help = 'The reboot exit codes of the active session.')]
 		[System.Int32[]]
 		$RebootExitCodes = (Get-ADTSession).AppRebootExitCodes,
 		[Parameter(ParameterSetName = 'PackageExitCodes')]
+		[Parameter(ParameterSetName = 'PackageExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ApplicationExitCodes')]
+		[Parameter(ParameterSetName = 'ApplicationExitCodesNoLog')]
 		[Parameter(ParameterSetName = 'ManualExitCodes')]
+		[Parameter(ParameterSetName = 'ManualExitCodesNoLog')]
 		[System.Management.Automation.SwitchParameter]
 		$ExitOnProcessFailure,
 		[Parameter(ParameterSetName = 'PackageIgnoreExitCodes', Mandatory)]
+		[Parameter(ParameterSetName = 'PackageIgnoreExitCodesNoLog', Mandatory)]
 		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodes', Mandatory)]
+		[Parameter(ParameterSetName = 'ApplicationIgnoreExitCodesNoLog', Mandatory)]
 		[Parameter(ParameterSetName = 'ManualIgnoreExitCodes', Mandatory)]
+		[Parameter(ParameterSetName = 'ManualIgnoreExitCodesNoLog', Mandatory)]
 		[System.Management.Automation.SwitchParameter]
 		$IgnoreExitCodes,
 		[System.Management.Automation.SwitchParameter]
@@ -327,6 +379,11 @@
 			$LogFileName = [PSADTNXT.Extensions.NxtStringExtensions]::ToFileNameCompatible($LogFileName, $true, '_')
 			[System.IO.FileInfo]$logFile = [System.IO.Path]::Combine($adtSession.LogPath, $LogFileName)
 
+			# The log arguments of MSI are added by Start-ADTMsiProcess
+			[System.String]$logArguments = if (-not $NoLog -and $adtConfig['NXT']['Deployment'][$Method.ToString()]) {
+				"$($adtConfig['NXT']['Deployment'][$Method.ToString()]['LogParams'])".Replace('%LogFile%', $logFile.FullName)
+			}
+
 			[System.Collections.Hashtable]$startSplat = Remove-ADTHashtableNullOrEmptyValues @{
 				FilePath     = if (-not [System.IO.Path]::IsPathRooted($Target) -and $adtSession.DirFiles) { [System.IO.Path]::Combine($adtSession.DirFiles, $Target) } else { $Target }
 				ArgumentList = $finalArguments.ToString().Trim()
@@ -399,13 +456,12 @@
 						throw (New-ADTErrorRecord @errorParams)
 					}
 					$startSplat['FilePath'] = [System.IO.Path]::Combine([System.Environment]::GetFolderPath('System'), 'Dism.exe')
-					$startSplat['ArgumentList'] = "/Online /NoRestart /English /LogPath:`"$($logFile.FullName)`" /Remove-ProvisionedAppxPackage /PackageName:$($identifiers[0]) " + $startSplat['ArgumentList']
+					$startSplat['ArgumentList'] = "/Online /NoRestart /English /Remove-ProvisionedAppxPackage /PackageName:$($identifiers[0]) " + $startSplat['ArgumentList']
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::Burn) {
-					$startSplat['ArgumentList'] = '/uninstall ' + $startSplat['ArgumentList'] + ' /log "' + $logFile.FullName + '"'
+					$startSplat['ArgumentList'] = '/uninstall ' + $startSplat['ArgumentList']
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::InnoSetup) {
-					$startSplat['ArgumentList'] = $startSplat['ArgumentList'] + " /LOG=`"$($logFile.FullName)`""
 					$backupFileSelector = 'unins[0-9][0-9][0-9].*'
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::NullSoft) {
@@ -452,6 +508,11 @@
 							}
 							throw (New-ADTErrorRecord @errorParams)
 						}
+					}
+
+					# Always the first argument, as other arguments may have to be the last one (e.g. /D of Nullsoft) or follow a command (e.g. DISM)
+					if (-not [System.String]::IsNullOrWhiteSpace($logArguments)) {
+						$startSplat['ArgumentList'] = "$logArguments $($startSplat['ArgumentList'])".Trim()
 					}
 
 					# Start the uninstallation process.

@@ -224,31 +224,38 @@
 			UseLegacyUI = $true
 		}
 
+		# Default arguments per deployment method. The arguments of MSI are defined in the MSI section.
+		# LogParams is added to every installation and uninstallation, unless logging is disabled. %LogFile% is replaced by the full path of the log file.
 		Deployment = @{
 			InnoSetup        = @{
 				InstallParams   = '/FORCEINSTALL /VERYSILENT /SP- /SUPPRESSMSGBOXES /NOCANCEL /NORESTART /RESTARTEXITCODE=3010 /ALLUSERS'
 				SilentParams    = '/FORCEINSTALL /VERYSILENT /SP- /SUPPRESSMSGBOXES /NOCANCEL /NORESTART /RESTARTEXITCODE=3010 /ALLUSERS'
 				UninstallParams = '/VERYSILENT /SP- /SUPPRESSMSGBOXES /NOCANCEL /NORESTART /RESTARTEXITCODE=3010'
+				LogParams       = '/LOG="%LogFile%"'
 			}
 			Nullsoft         = @{
 				InstallParams   = '/AllUsers /S'
 				SilentParams    = '/AllUsers /S'
 				UninstallParams = '/AllUsers /S'
+				LogParams       = ''
 			}
 			BitRockInstaller = @{
 				InstallParams   = '--mode unattended'
 				SilentParams    = '--mode unattended'
 				UninstallParams = '--mode unattended'
+				LogParams       = ''
 			}
 			Burn             = @{
 				InstallParams   = '/quiet /norestart'
 				SilentParams    = '/quiet /norestart'
 				UninstallParams = '/quiet /norestart'
+				LogParams       = '/log "%LogFile%"'
 			}
 			AppX             = @{
 				InstallParams   = '/Region:all /SkipLicense'
 				SilentParams    = '/Region:all /SkipLicense'
 				UninstallParams = ''
+				LogParams       = '/LogPath:"%LogFile%"'
 			}
 		}
 	}
