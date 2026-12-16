@@ -24,6 +24,12 @@
 					# Usually initialized by the configuration callback already, but ensures the data is available for the deployment hooks
 					Initialize-NXTEmpirum
 				}
+				'Intune' {
+					if (-not $script:Hooked) {
+						Write-ADTLogEntry -Message 'Adding [Intune] based deployment logic into module hooks.'
+						Add-ADTModuleCallback -HookPoint PostClose -Callback $script:CommandTable.'Invoke-NXTIntunePostAction'
+					}
+				}
 			}
 
 			$script:Hooked = $true
