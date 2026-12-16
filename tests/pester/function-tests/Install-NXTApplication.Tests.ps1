@@ -208,6 +208,56 @@ Describe 'Install-NXTApplication' {
 		}
 	}
 
+	Context 'When adding the log arguments' {
+		BeforeAll {
+			[System.Collections.Hashtable]$deploymentConfig = (Get-ADTConfig)['NXT']['Deployment']
+			[System.String]$rootPath = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), [System.IO.Path]::GetRandomFileName())
+			$null = [System.IO.Directory]::CreateDirectory($rootPath)
+			[System.String]$logPath = [System.IO.Path]::Combine($adtSession.LogPath, 'Test.log')
+			# An executable that writes the received arguments to a file. PowerShell 7 cannot create executables with Add-Type, so the compiler of the .NET Framework is used.
+			[System.String]$recorder = "$rootPath\recorder.exe"
+			[System.IO.File]::WriteAllText("$rootPath\recorder.cs", 'class P { static void Main() { string e = System.Reflection.Assembly.GetExecutingAssembly().Location, c = System.Environment.CommandLine; System.IO.File.WriteAllText(System.IO.Path.GetDirectoryName(e) + "\\arguments.txt", c.Substring(c.IndexOf("recorder.exe") + 12).TrimStart((char)34)); } }')
+			$null = & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo "-out:$recorder" "$rootPath\recorder.cs"
+			function Get-ReceivedArgument { [System.IO.File]::ReadAllText("$rootPath\arguments.txt").Trim() }
+		}
+		AfterAll {
+			Remove-Item -LiteralPath $rootPath -Recurse -Force -ErrorAction SilentlyContinue
+		}
+
+		It 'Should pass [<Expected>] for [<Method>]' -ForEach @(
+			@{ Method = 'Burn'; Expected = '/log "<LOG>" /x' }
+			@{ Method = 'InnoSetup'; Expected = '/LOG="<LOG>" /x' }
+			@{ Method = 'Setup'; Expected = '/x' }
+		) {
+			$null = Install-NXTApplication -Target $recorder -Method $Method -ArgumentList '/x' -LogFileName 'Test.log'
+			Get-ReceivedArgument | Should -BeExactly $Expected.Replace('<LOG>', $logPath)
+		}
+
+		It 'Should pass customized arguments' {
+			[System.String]$original = $deploymentConfig['BitRockInstaller']['LogParams']
+			try {
+				$deploymentConfig['BitRockInstaller']['LogParams'] = '--debugtrace "%LogFile%"'
+				$null = Install-NXTApplication -Target $recorder -Method BitRockInstaller -ArgumentList '/x' -LogFileName 'Test.log'
+				Get-ReceivedArgument | Should -BeExactly "--debugtrace `"$logPath`" /x"
+			}
+			finally {
+				$deploymentConfig['BitRockInstaller']['LogParams'] = $original
+			}
+		}
+
+		It 'Should pass [<Expected>] for [<Method>] with NoLog' -ForEach @(
+			@{ Method = 'Burn'; Expected = '/x' }
+			@{ Method = 'InnoSetup'; Expected = '/x' }
+		) {
+			$null = Install-NXTApplication -Target $recorder -Method $Method -ArgumentList '/x' -NoLog
+			Get-ReceivedArgument | Should -BeExactly $Expected
+		}
+
+		It 'Should not accept NoLog together with a log file name' {
+			{ Install-NXTApplication -Target $recorder -LogFileName 'Test.log' -NoLog } | Should -Throw -ErrorId 'AmbiguousParameterSet*'
+		}
+	}
+
 	Context 'When passing invalid parameters' {
 		It 'Should throw with a <Description> target' -ForEach @(
 			@{ Description = 'null'; Value = $null }

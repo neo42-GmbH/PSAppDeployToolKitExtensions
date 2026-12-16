@@ -3,7 +3,7 @@
 	.SYNOPSIS
 	Adds the functions of this module to the deployment hooks.
 	.DESCRIPTION
-	The detection status is updated at the same points at which the toolkit updates it with its default detection.
+	The detection status is updated at the same points at which the toolkit updates it with its default detection, and additionally after the uninstallation of an old version.
 	The callbacks of the package script are already registered, so -Prepend runs before them and the others run after them.
 	#>
 	[CmdletBinding()]
@@ -16,7 +16,7 @@
 			if ($script:Hooked) { return }
 
 			[System.Management.Automation.CommandInfo]$updateStatus = $script:CommandTable.'Update-NXTWinGetDetectionStatus'
-			Add-NXTDeploymentCallback -Callback $updateStatus -Prepend -HookPoint CustomInstallAndReinstallAndSoftMigrationBegin, CustomUninstallEnd
+			Add-NXTDeploymentCallback -Callback $updateStatus -Prepend -HookPoint CustomInstallAndReinstallAndSoftMigrationBegin, CustomReinstallPostUninstall, CustomUninstallEnd
 			Add-NXTDeploymentCallback -Callback $updateStatus -HookPoint @(
 				'CustomBegin'
 				'CustomSoftMigrationBegin'
