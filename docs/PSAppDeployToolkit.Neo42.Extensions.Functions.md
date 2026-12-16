@@ -3809,6 +3809,44 @@ Install-NXTApplication
     [<CommonParameters>]
 ```
 
+```PowerShell
+# ParameterSet IgnoreExitCodesNoLog
+Install-NXTApplication
+    [-Target] <string>
+    -NoLog
+    -IgnoreExitCodes
+    [-ArgumentList <string[]>]
+    [-AdditionalArgumentList <string[]>]
+    [-Method <DeploymentMethod>]
+    [-Criteria <NxtApplicationCriteria>]
+    [-CacheDirectory <string>]
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
+```PowerShell
+# ParameterSet ExitCodesNoLog
+Install-NXTApplication
+    [-Target] <string>
+    -NoLog
+    [-ArgumentList <string[]>]
+    [-AdditionalArgumentList <string[]>]
+    [-Method <DeploymentMethod>]
+    [-Criteria <NxtApplicationCriteria>]
+    [-CacheDirectory <string>]
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-SuccessExitCodes <int[]>]
+    [-RebootExitCodes <int[]>]
+    [-ExitOnProcessFailure]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
 ### DESCRIPTION
 
 Contains all installer specific code to install and repair an application.
@@ -3909,6 +3947,19 @@ This file will reside in the log directory of the ADT session.
 |Position:|Named|
 |Default value:|None|
 |Required:|False|
+|Accept pipeline input:|False|
+|Accept wildcard characters:|False|
+
+#### -NoLog
+
+Do not add any log arguments to the process. Use it to define the log file with the arguments instead. Cannot be combined with LogFileName. Has no effect for the MSI method, as Start-ADTMsiProcess always writes a log.
+
+|Property|Value|
+|:---|:---|
+|Type:|SwitchParameter|
+|Position:|Named|
+|Default value:|None|
+|Required:|True|
 |Accept pipeline input:|False|
 |Accept wildcard characters:|False|
 
@@ -7476,6 +7527,19 @@ Uninstall-NXTApplication
 ```
 
 ```PowerShell
+# ParameterSet PackageIgnoreExitCodesNoLog
+Uninstall-NXTApplication
+    [-Package] <NxtRegisteredPackage>
+    -NoLog
+    -IgnoreExitCodes
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
+```PowerShell
 # ParameterSet PackageIgnoreExitCodes
 Uninstall-NXTApplication
     [-Package] <NxtRegisteredPackage>
@@ -7484,6 +7548,21 @@ Uninstall-NXTApplication
     [-Awaiter <INxtAwaiter[]>]
     [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
+```PowerShell
+# ParameterSet PackageExitCodesNoLog
+Uninstall-NXTApplication
+    [-Package] <NxtRegisteredPackage>
+    -NoLog
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-SuccessExitCodes <int[]>]
+    [-RebootExitCodes <int[]>]
+    [-ExitOnProcessFailure]
     [-NoCache]
     [<CommonParameters>]
 ```
@@ -7504,6 +7583,23 @@ Uninstall-NXTApplication
 ```
 
 ```PowerShell
+# ParameterSet ApplicationIgnoreExitCodesNoLog
+Uninstall-NXTApplication
+    [-Application] <InstalledApplication>
+    -NoLog
+    -IgnoreExitCodes
+    [-Method <DeploymentMethod>]
+    [-ArgumentList <string[]>]
+    [-AdditionalArgumentList <string[]>]
+    [-CacheDirectory <string>]
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
+```PowerShell
 # ParameterSet ApplicationIgnoreExitCodes
 Uninstall-NXTApplication
     [-Application] <InstalledApplication>
@@ -7516,6 +7612,25 @@ Uninstall-NXTApplication
     [-Awaiter <INxtAwaiter[]>]
     [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
+```PowerShell
+# ParameterSet ApplicationExitCodesNoLog
+Uninstall-NXTApplication
+    [-Application] <InstalledApplication>
+    -NoLog
+    [-Method <DeploymentMethod>]
+    [-ArgumentList <string[]>]
+    [-AdditionalArgumentList <string[]>]
+    [-CacheDirectory <string>]
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-SuccessExitCodes <int[]>]
+    [-RebootExitCodes <int[]>]
+    [-ExitOnProcessFailure]
     [-NoCache]
     [<CommonParameters>]
 ```
@@ -7540,6 +7655,24 @@ Uninstall-NXTApplication
 ```
 
 ```PowerShell
+# ParameterSet ManualIgnoreExitCodesNoLog
+Uninstall-NXTApplication
+    [[-Target] <string>]
+    -NoLog
+    -IgnoreExitCodes
+    [-Criteria <NxtApplicationCriteria>]
+    [-Method <DeploymentMethod>]
+    [-ArgumentList <string[]>]
+    [-AdditionalArgumentList <string[]>]
+    [-CacheDirectory <string>]
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
+```PowerShell
 # ParameterSet ManualIgnoreExitCodes
 Uninstall-NXTApplication
     [[-Target] <string>]
@@ -7553,6 +7686,26 @@ Uninstall-NXTApplication
     [-Awaiter <INxtAwaiter[]>]
     [-ValidationTimeout <timespan>]
     [-LogFileName <string>]
+    [-NoCache]
+    [<CommonParameters>]
+```
+
+```PowerShell
+# ParameterSet ManualExitCodesNoLog
+Uninstall-NXTApplication
+    [[-Target] <string>]
+    -NoLog
+    [-Criteria <NxtApplicationCriteria>]
+    [-Method <DeploymentMethod>]
+    [-ArgumentList <string[]>]
+    [-AdditionalArgumentList <string[]>]
+    [-CacheDirectory <string>]
+    [-WaitForChildProcesses]
+    [-Awaiter <INxtAwaiter[]>]
+    [-ValidationTimeout <timespan>]
+    [-SuccessExitCodes <int[]>]
+    [-RebootExitCodes <int[]>]
+    [-ExitOnProcessFailure]
     [-NoCache]
     [<CommonParameters>]
 ```
@@ -7797,6 +7950,19 @@ This file will reside in the log directory of the ADT session.
 |Position:|Named|
 |Default value:|ID.$deploymentTimestamp.log|
 |Required:|False|
+|Accept pipeline input:|False|
+|Accept wildcard characters:|False|
+
+#### -NoLog
+
+Do not add any log arguments to the process. Use it to define the log file with the arguments instead. Cannot be combined with LogFileName. Has no effect for the MSI method, as Start-ADTMsiProcess always writes a log.
+
+|Property|Value|
+|:---|:---|
+|Type:|SwitchParameter|
+|Position:|Named|
+|Default value:|None|
+|Required:|True|
 |Accept pipeline input:|False|
 |Accept wildcard characters:|False|
 

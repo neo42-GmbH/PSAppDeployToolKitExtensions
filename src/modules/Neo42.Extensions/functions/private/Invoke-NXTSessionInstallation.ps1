@@ -26,7 +26,10 @@
 			CacheDirectory = $ADTSession.NXT.Package.Directory
 		}
 
-		if (-not [System.String]::IsNullOrWhiteSpace($ADTSession.NXT.Install.LogName)) {
+		if ($ADTSession.NXT.Install.NoLog) {
+			$invokeInstallParams['NoLog'] = $true
+		}
+		elseif (-not [System.String]::IsNullOrWhiteSpace($ADTSession.NXT.Install.LogName)) {
 			$invokeInstallParams['LogFileName'] = $ADTSession.NXT.Install.LogName
 		}
 

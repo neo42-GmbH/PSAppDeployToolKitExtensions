@@ -14,6 +14,8 @@ namespace PSADTNXT.Deployment
 
 		public string LogName { get; set; } = string.Empty;
 
+		public bool NoLog { get; set; }
+
 		public List<int> SuccessCodes { get; } = [0];
 
 		public List<int> RebootCodes { get; } = [1641, 3010];

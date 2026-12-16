@@ -216,6 +216,13 @@
 				<text id="UninstallParams" valueName="UninstallParams"/>
 			</elements>
 		</policy>
+		<policy name="NxtDeploymentInnoSetupLogParams" class="Machine" displayName="$(string.NxtDeploymentLogParams_Display)" explainText="$(string.NxtDeploymentLogParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\InnoSetup" presentation="$(presentation.NxtDeploymentInnoSetupLogParams)">
+			<parentCategory ref="NxtDeploymentInnoSetup" />
+			<supportedOn ref="SUPPORTED_Windows_10_0_RS1" />
+			<elements>
+				<text id="LogParams" valueName="LogParams"/>
+			</elements>
+		</policy>
 
 		<policy name="NxtDeploymentNullsoftInstallParams" class="Machine" displayName="$(string.NxtDeploymentInstallParams_Display)" explainText="$(string.NxtDeploymentInstallParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\Nullsoft" presentation="$(presentation.NxtDeploymentNullsoftInstallParams)">
 			<parentCategory ref="NxtDeploymentNullsoft" />
@@ -236,6 +243,13 @@
 			<supportedOn ref="SUPPORTED_Windows_10_0_RS1" />
 			<elements>
 				<text id="UninstallParams" valueName="UninstallParams"/>
+			</elements>
+		</policy>
+		<policy name="NxtDeploymentNullsoftLogParams" class="Machine" displayName="$(string.NxtDeploymentLogParams_Display)" explainText="$(string.NxtDeploymentLogParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\Nullsoft" presentation="$(presentation.NxtDeploymentNullsoftLogParams)">
+			<parentCategory ref="NxtDeploymentNullsoft" />
+			<supportedOn ref="SUPPORTED_Windows_10_0_RS1" />
+			<elements>
+				<text id="LogParams" valueName="LogParams"/>
 			</elements>
 		</policy>
 
@@ -260,6 +274,13 @@
 				<text id="UninstallParams" valueName="UninstallParams"/>
 			</elements>
 		</policy>
+		<policy name="NxtDeploymentBitRockInstallerLogParams" class="Machine" displayName="$(string.NxtDeploymentLogParams_Display)" explainText="$(string.NxtDeploymentLogParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\BitRockInstaller" presentation="$(presentation.NxtDeploymentBitRockInstallerLogParams)">
+			<parentCategory ref="NxtDeploymentBitRockInstaller" />
+			<supportedOn ref="SUPPORTED_Windows_10_0_RS1" />
+			<elements>
+				<text id="LogParams" valueName="LogParams"/>
+			</elements>
+		</policy>
 
 		<policy name="NxtDeploymentBurnInstallParams" class="Machine" displayName="$(string.NxtDeploymentInstallParams_Display)" explainText="$(string.NxtDeploymentInstallParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\Burn" presentation="$(presentation.NxtDeploymentBurnInstallParams)">
 			<parentCategory ref="NxtDeploymentBurn" />
@@ -282,6 +303,13 @@
 				<text id="UninstallParams" valueName="UninstallParams" />
 			</elements>
 		</policy>
+		<policy name="NxtDeploymentBurnLogParams" class="Machine" displayName="$(string.NxtDeploymentLogParams_Display)" explainText="$(string.NxtDeploymentLogParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\Burn" presentation="$(presentation.NxtDeploymentBurnLogParams)">
+			<parentCategory ref="NxtDeploymentBurn" />
+			<supportedOn ref="SUPPORTED_Windows_10_0_RS1" />
+			<elements>
+				<text id="LogParams" valueName="LogParams" />
+			</elements>
+		</policy>
 
 		<policy name="NxtDeploymentAppxInstallParams" class="Machine" displayName="$(string.NxtDeploymentInstallParams_Display)" explainText="$(string.NxtDeploymentInstallParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\Appx" presentation="$(presentation.NxtDeploymentAppxInstallParams)">
 			<parentCategory ref="NxtDeploymentAppx" />
@@ -302,6 +330,13 @@
 			<supportedOn ref="SUPPORTED_Windows_10_0_RS1" />
 			<elements>
 				<text id="UninstallParams" valueName="UninstallParams" />
+			</elements>
+		</policy>
+		<policy name="NxtDeploymentAppxLogParams" class="Machine" displayName="$(string.NxtDeploymentLogParams_Display)" explainText="$(string.NxtDeploymentLogParams_Explain)" key="SOFTWARE\Policies\PSAppDeployToolkit\Config\NXT\Deployment\Appx" presentation="$(presentation.NxtDeploymentAppxLogParams)">
+			<parentCategory ref="NxtDeploymentAppx" />
+			<supportedOn ref="SUPPORTED_Windows_10_0_RS1" />
+			<elements>
+				<text id="LogParams" valueName="LogParams" />
 			</elements>
 		</policy>
 

@@ -374,7 +374,7 @@ If `Defaults` is `$true`, the default arguments of the method are used in front 
 | `Copy` | – | – | – |
 
 > [!NOTE]
-> Arguments that a method requires to work (e.g. the log parameter of `InnoSetup` and `Burn` or the DISM arguments of `AppX`) are always added, even if `Defaults` is `$false`.
+> Arguments that a method requires to work (e.g. the DISM arguments of `AppX`) are always added, even if `Defaults` is `$false`. This also applies to the log arguments, which are defined by `NXT.Deployment.<Method>.LogParams` in the toolkit configuration (`%LogFile%` is replaced by the full path of the log file). To define the log file with `Arguments` instead, set `$adtSession.NXT.Install.NoLog` or `$adtSession.NXT.Uninstall.NoLog` to `$true` in an early hook. This has no effect for `MSI`, as PSADT always writes a log.
 
 #### Reinstall and upgrade mode
 

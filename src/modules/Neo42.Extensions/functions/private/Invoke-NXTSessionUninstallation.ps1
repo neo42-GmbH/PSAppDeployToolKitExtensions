@@ -25,7 +25,10 @@
 			CacheDirectory = $ADTSession.NXT.Package.Directory
 		}
 
-		if (-not [System.String]::IsNullOrWhiteSpace($ADTSession.NXT.Uninstall.LogName)) {
+		if ($ADTSession.NXT.Uninstall.NoLog) {
+			$invokeUninstallParams['NoLog'] = $true
+		}
+		elseif (-not [System.String]::IsNullOrWhiteSpace($ADTSession.NXT.Uninstall.LogName)) {
 			$invokeUninstallParams['LogFileName'] = $ADTSession.NXT.Uninstall.LogName
 		}
 

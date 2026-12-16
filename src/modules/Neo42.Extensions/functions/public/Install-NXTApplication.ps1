@@ -22,6 +22,8 @@
 	.PARAMETER LogFileName
 	The path to the log file ending with a .log extension.
 	This file will reside in the log directory of the ADT session.
+	.PARAMETER NoLog
+	Do not add any log arguments to the process. Use it to define the log file with the arguments instead. Cannot be combined with LogFileName. Has no effect for the MSI method, as Start-ADTMsiProcess always writes a log.
 	.PARAMETER Criteria
 	The application lookup criteria used to find the application in a application store.
 	The resulting data is used for defaults, validation and backup mechanics.
@@ -74,9 +76,15 @@
 		[ValidateNotNull()]
 		[PSADTNXT.Application.NxtApplicationCriteria]
 		$Criteria,
+		[Parameter(ParameterSetName = 'ExitCodes')]
+		[Parameter(ParameterSetName = 'IgnoreExitCodes')]
 		[ValidateScript({ $_ -like '*.log' })]
 		[System.String]
 		$LogFileName,
+		[Parameter(ParameterSetName = 'ExitCodesNoLog', Mandatory)]
+		[Parameter(ParameterSetName = 'IgnoreExitCodesNoLog', Mandatory)]
+		[System.Management.Automation.SwitchParameter]
+		$NoLog,
 		[ValidateScript({ [System.IO.Path]::IsPathRooted($_) })]
 		[PSDefaultValue(Help = 'The package directory.')]
 		[System.String]
@@ -91,19 +99,23 @@
 		$ValidationTimeout = '00:01:00',
 
 		[Parameter(ParameterSetName = 'ExitCodes')]
+		[Parameter(ParameterSetName = 'ExitCodesNoLog')]
 		[ValidateNotNull()]
 		[PSDefaultValue(Help = 'The success exit codes of the active session.')]
 		[System.Int32[]]
 		$SuccessExitCodes = (Get-ADTSession).AppSuccessExitCodes,
 		[Parameter(ParameterSetName = 'ExitCodes')]
+		[Parameter(ParameterSetName = 'ExitCodesNoLog')]
 		[ValidateNotNull()]
 		[PSDefaultValue(Help = 'The reboot exit codes of the active session.')]
 		[System.Int32[]]
 		$RebootExitCodes = (Get-ADTSession).AppRebootExitCodes,
 		[Parameter(ParameterSetName = 'ExitCodes')]
+		[Parameter(ParameterSetName = 'ExitCodesNoLog')]
 		[System.Management.Automation.SwitchParameter]
 		$ExitOnProcessFailure,
 		[Parameter(ParameterSetName = 'IgnoreExitCodes', Mandatory)]
+		[Parameter(ParameterSetName = 'IgnoreExitCodesNoLog', Mandatory)]
 		[System.Management.Automation.SwitchParameter]
 		$IgnoreExitCodes,
 		[System.Management.Automation.SwitchParameter]
@@ -155,6 +167,11 @@
 			$LogFileName = [PSADTNXT.Extensions.NxtStringExtensions]::ToFileNameCompatible($LogFileName, $true, '_')
 			[System.IO.FileInfo]$logFile = [System.IO.Path]::Combine($adtSession.LogPath, $LogFileName)
 
+			# The log arguments of MSI are added by Start-ADTMsiProcess
+			[System.String]$logArguments = if (-not $NoLog -and $adtConfig['NXT']['Deployment'][$Method.ToString()]) {
+				"$($adtConfig['NXT']['Deployment'][$Method.ToString()]['LogParams'])".Replace('%LogFile%', $logFile.FullName)
+			}
+
 			[System.Collections.Hashtable]$startSplat = Remove-ADTHashtableNullOrEmptyValues @{
 				FilePath     = if ([System.IO.Path]::IsPathRooted($Target)) { $Target } else { [System.IO.Path]::Combine($adtSession.DirFiles, $Target) }
 				PassThru     = $true
@@ -189,21 +206,22 @@
 					$result = Start-ADTMsiProcess @startSplat -IgnoreExitCodes '*' -Action Install -SkipMSIAlreadyInstalledCheck -NoDesktopRefresh -LogFileName ($LogFileName -replace '_Install\.log$', [System.String]::Empty)
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::AppX) {
-					$startSplat['ArgumentList'] = "/Online /NoRestart /English /LogPath:`"$($logFile.FullName)`" /Add-ProvisionedAppxPackage /PackagePath:`"$($startSplat['FilePath'])`" " + $startSplat['ArgumentList']
+					$startSplat['ArgumentList'] = "/Online /NoRestart /English /Add-ProvisionedAppxPackage /PackagePath:`"$($startSplat['FilePath'])`" " + $startSplat['ArgumentList']
 					$startSplat['FilePath'] = [System.IO.Path]::Combine([System.Environment]::GetFolderPath('System'), 'Dism.exe')
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::Burn) {
 					$NoCache = $true
-					$startSplat['ArgumentList'] = $startSplat['ArgumentList'] + ' /log "' + $logFile.FullName + '"'
 				}
 				([PSADTNXT.Deployment.DeploymentMethod]::Setup) {
 					$NoCache = $true
 				}
-				([PSADTNXT.Deployment.DeploymentMethod]::InnoSetup) {
-					$startSplat['ArgumentList'] = $startSplat['ArgumentList'] + " /LOG=`"$($logFile.FullName)`""
-				}
 				# The default install method for every installer that has not published a result yet
 				{ -not $result } {
+					# Always the first argument, as other arguments may have to be the last one (e.g. /D of Nullsoft) or follow a command (e.g. DISM)
+					if (-not [System.String]::IsNullOrWhiteSpace($logArguments)) {
+						$startSplat['ArgumentList'] = "$logArguments $($startSplat['ArgumentList'])".Trim()
+					}
+
 					$result = Start-ADTProcess @startSplat -WindowStyle Hidden -WaitForChildProcesses:$WaitForChildProcesses -IgnoreExitCodes '*'
 				}
 			}
