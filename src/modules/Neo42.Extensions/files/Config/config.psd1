@@ -162,7 +162,8 @@
 			zh-CN            Chinese (Simplified)
 			zh-HK            Chinese (Traditional)
 		#>
-		LanguageOverride             = $null
+		# WORKAROUND (PSADT 4.1.8): Reevaluate on every PSADT update and reset to $null once obsolete. See Set-NXTWorkaroundUserLanguage.
+		LanguageOverride             = '$env:NXT_WORKAROUND_UI_LANGUAGE'
 
 		# Time in seconds after which to re-prompt the user to close applications in case they ignore the prompt or they cancel the application's save prompt.
 		PromptToSaveTimeout          = 120

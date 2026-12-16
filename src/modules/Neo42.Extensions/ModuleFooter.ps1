@@ -131,4 +131,7 @@ New-Variable -Name 'ConfigurationCallbacks' -Option Constant -Force -Scope Scrip
 # Add our initialization hooks to the PSADT command table.
 Add-ADTModuleCallback -HookPoint PostOpen -Callback $script:CommandTable.'Open-NXTSession'
 Add-ADTModuleCallback -HookPoint PreClose -Callback $script:CommandTable.'Close-NXTSession'
+
+# WORKAROUND (PSADT 4.1.8): Reevaluate on every PSADT update and remove once obsolete. See Set-NXTWorkaroundUserLanguage.
+Add-ADTModuleCallback -HookPoint OnInit -Callback $script:CommandTable.'Set-NXTWorkaroundUserLanguage'
 #endregion Initialization
