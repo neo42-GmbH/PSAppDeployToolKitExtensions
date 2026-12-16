@@ -92,6 +92,20 @@ Describe 'Import-NXTPackageConfig' {
 		}
 	}
 
+	Context 'When translating the processes to close of a legacy configuration' {
+		It 'Should translate the name [<Name>] to [<Expected>]' -ForEach @(
+			@{ Name = 'notepad'; Expected = 'notepad' }
+			@{ Name = 'C:\Vendor\App.exe'; Expected = 'C:\Vendor\App.exe' }
+			@{ Name = '$($global:ProgramFilesDir)\Vendor\App.exe'; Expected = "$env:ProgramFiles\Vendor\App.exe" }
+			@{ Name = '$envWinDir\$($global:PackageConfig.AppVendor).exe'; Expected = "$env:windir\neo42.exe" }
+			@{ Name = 'App`$1.exe'; Expected = 'App$1.exe' }
+		) {
+			$config = Import-LegacyConfig -Values @{ AppArch = 'x64'; AppKillProcesses = @(@{ Name = $Name; Description = '' }) }
+			$config.CloseProcesses | Should -HaveCount 1
+			$config.CloseProcesses[0].Name | Should -BeExactly $Expected
+		}
+	}
+
 	Context 'When translating exit codes of a legacy configuration' {
 		It 'Should translate the value [<Value>] of <Property>' -ForEach @(
 			@{ Property = 'AcceptedInstallExitCodes'; Value = '3221225477,3221226505'; Section = 'Installation'; Target = 'SuccessCodes'; Expected = -1073741819, -1073740791 }
