@@ -54,8 +54,9 @@ namespace PSADTNXT.Extensions
 			}
 
 			var keyPath = key.ToPSProviderPath();
-			var keyName = Path.GetFileName(keyPath);
-			var keyParent = Path.GetDirectoryName(keyPath)!;
+			var separatorIndex = keyPath.LastIndexOf('\\');
+			var keyName = keyPath.Substring(separatorIndex + 1);
+			var keyParent = keyPath.Substring(0, separatorIndex);
 			var uninstallString = (string?)key.GetValue("UninstallString");
 			var quietUninstallString = (string?)key.GetValue("QuietUninstallString");
 			var windowsInstaller =
