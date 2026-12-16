@@ -120,7 +120,6 @@ function Measure-NXTCustomMigration {
 							'UninstFile' { '$adtSession.NXT.Uninstall.Target' }
 							'UninstPara' { '$adtSession.NXT.Uninstall.Arguments' }
 							'AppendUninstParaToDefaultParameters' { '$adtSession.NXT.Uninstall.Defaults' }
-							'AppKillProcesses' { '$adtSession.NXT.CloseProcesses.ProcessDefinition' }
 							'SoftMigration.File.FullNameToCheck' { '$adtSession.NXT.SoftMigration.Target' }
 							'SoftMigration.File.VersionToCheck' { '$adtSession.NXT.SoftMigration.Version' }
 							{ $_ -match '^PackageSpecificVariables\.[^.]+$' } { "`$adtSession.NXT.Variables.$($_.Split('.')[1])" }
