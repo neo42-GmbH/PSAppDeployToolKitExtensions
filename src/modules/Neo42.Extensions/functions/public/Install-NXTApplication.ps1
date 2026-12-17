@@ -225,7 +225,7 @@
 
 			if ($Criteria) {
 				[System.DateTime]$endTime = [System.DateTime]::Now.Add($ValidationTimeout)
-				while (-not ([PSADT.Types.InstalledApplication[]]$applications = @(Get-NXTApplication -Criteria $Criteria))) {
+				while (-not ([PSADT.Types.InstalledApplication[]]$applications = @(Get-NXTApplication -Criteria $Criteria -WarningAction SilentlyContinue))) {
 					if ($endTime -lt [System.DateTime]::Now) { break }
 					Start-Sleep -Milliseconds 500
 				}

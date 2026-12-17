@@ -1,13 +1,16 @@
 ﻿using System;
 using System.Collections;
 using System.IO;
-using System.Security.Principal;
+using PSADT.Module;
 
 namespace PSADTNXT.ProcessManagement
 {
 	public sealed record NxtClosedProcess
 	{
-		public NTAccount Username { get; }
+		/// <summary>
+		/// The user and session the process was running in.
+		/// </summary>
+		public RunAsActiveUser User { get; }
 
 		public string FilePath { get; }
 
@@ -18,18 +21,14 @@ namespace PSADTNXT.ProcessManagement
 		public bool AsAdmin { get; }
 
 		public NxtClosedProcess(
-			IdentityReference user,
+			RunAsActiveUser user,
 			string filePath,
 			string arguments = "",
 			DirectoryInfo? workingDirectory = null,
 			bool asAdmin = false
 		)
 		{
-			if (user is null)
-			{
-				throw new ArgumentNullException(nameof(user));
-			}
-			Username = user.Translate(typeof(NTAccount)) as NTAccount ?? throw new ArgumentNullException(nameof(user));
+			User = user ?? throw new ArgumentNullException(nameof(user));
 			Arguments = arguments ?? string.Empty;
 			WorkingDirectory = workingDirectory ?? new DirectoryInfo(Path.GetDirectoryName(filePath) ?? throw new ArgumentException("Process path is invalid.", nameof(filePath)));
 			AsAdmin = asAdmin;
@@ -58,11 +57,9 @@ namespace PSADTNXT.ProcessManagement
 			}
 
 			var user = hashtable.ContainsKey("User")
-				? hashtable["User"] is IdentityReference identityRef
-					? identityRef
-					: hashtable["User"] is string userString
-						? new NTAccount(userString)
-						: throw new ArgumentException("Missing 'User' value in the provided hashtable.")
+				? hashtable["User"] is RunAsActiveUser userValue
+					? userValue
+					: throw new ArgumentException("Invalid 'User' value in the provided hashtable.")
 				: throw new ArgumentException("Missing 'User' value in the provided hashtable.");
 
 			var filePath = hashtable.ContainsKey("FilePath")
@@ -98,7 +95,7 @@ namespace PSADTNXT.ProcessManagement
 
 		public override string ToString()
 		{
-			return $"{Path.GetFileName(FilePath)} (User: {Username.Value})";
+			return $"{Path.GetFileName(FilePath)} (User: {User.NTAccount.Value})";
 		}
 	}
 }
