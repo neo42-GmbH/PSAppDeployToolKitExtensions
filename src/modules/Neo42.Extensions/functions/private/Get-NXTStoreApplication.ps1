@@ -61,46 +61,39 @@
 				}
 			}
 		}
+		[System.Management.Automation.ScriptBlock]$convertToApplication = {
+			process {
+				$entry = $_
+				try {
+					[PSADT.Types.InstalledApplication]$application = [PSADTNXT.Extensions.NxtPsadtExtensions]::ToInstalledApplication($entry)
+				}
+				catch [System.Management.Automation.MethodInvocationException] {
+					# A single malformed entry must not prevent all other applications from being returned
+					[System.String]$entryName = if ($entry -is [Microsoft.Win32.RegistryKey]) { $entry.Name } else { $entry.PackageName }
+					Write-ADTLogEntry -Severity Warning -Message "Skipping application entry [$entryName] as it could not be processed: $($_.Exception.Message)"
+					return
+				}
+				$PSCmdlet.WriteObject($application)
+			}
+		}
 	}
 	process {
 		try {
 			switch ($Store) {
 				([PSADTNXT.Application.ApplicationStore]::Package) {
-					& $getArpApplications -Views ([Microsoft.Win32.RegistryView]::Registry64) -Identifier $Identifier -Package | . {
-						process {
-							$PSCmdlet.WriteObject([PSADTNXT.Extensions.NxtPsadtExtensions]::ToInstalledApplication($_))
-						}
-					}
+					& $getArpApplications -Views ([Microsoft.Win32.RegistryView]::Registry64) -Identifier $Identifier -Package | . $convertToApplication
 				}
 				([PSADTNXT.Application.ApplicationStore]::ARP) {
-					& $getArpApplications -Views ([PSADTNXT.Extensions.NxtRegistryExtensions]::GetAllViews()) -Identifier $Identifier | . {
-						process {
-							$PSCmdlet.WriteObject([PSADTNXT.Extensions.NxtPsadtExtensions]::ToInstalledApplication($_))
-						}
-					}
+					& $getArpApplications -Views ([PSADTNXT.Extensions.NxtRegistryExtensions]::GetAllViews()) -Identifier $Identifier | . $convertToApplication
 				}
 				([PSADTNXT.Application.ApplicationStore]::ARP64) {
-					& $getArpApplications -Views ([Microsoft.Win32.RegistryView]::Registry64) -Identifier $Identifier | . {
-						process {
-							$PSCmdlet.WriteObject([PSADTNXT.Extensions.NxtPsadtExtensions]::ToInstalledApplication($_))
-						}
-					}
+					& $getArpApplications -Views ([Microsoft.Win32.RegistryView]::Registry64) -Identifier $Identifier | . $convertToApplication
 				}
 				([PSADTNXT.Application.ApplicationStore]::ARP32) {
-					& $getArpApplications -Views ([Microsoft.Win32.RegistryView]::Registry32) -Identifier $Identifier | . {
-						process {
-							$PSCmdlet.WriteObject([PSADTNXT.Extensions.NxtPsadtExtensions]::ToInstalledApplication($_))
-						}
-					}
+					& $getArpApplications -Views ([Microsoft.Win32.RegistryView]::Registry32) -Identifier $Identifier | . $convertToApplication
 				}
 				([PSADTNXT.Application.ApplicationStore]::AppX) {
-					Get-AppxProvisionedPackage -Online | . {
-						process {
-							if (-not $Identifier -or ($Identifier -eq $_.PackageName)) {
-								$PSCmdlet.WriteObject([PSADTNXT.Extensions.NxtPsadtExtensions]::ToInstalledApplication($_))
-							}
-						}
-					}
+					Get-AppxProvisionedPackage -Online | . { process { if (-not $Identifier -or ($Identifier -eq $_.PackageName)) { $_ } } } | . $convertToApplication
 				}
 				default {
 					[System.Collections.Hashtable]$errorParams = @{
