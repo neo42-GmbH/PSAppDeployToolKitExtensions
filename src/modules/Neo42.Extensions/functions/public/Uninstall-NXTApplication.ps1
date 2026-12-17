@@ -494,7 +494,7 @@
 			# Validate that the application has been removed
 			if ($Criteria) {
 				[System.DateTime]$endTime = [System.DateTime]::Now.Add($ValidationTimeout)
-				while (([PSADT.Types.InstalledApplication[]]$remainingApplications = @(Get-NXTApplication -Criteria $Criteria))) {
+				while (([PSADT.Types.InstalledApplication[]]$remainingApplications = @(Get-NXTApplication -Criteria $Criteria -WarningAction SilentlyContinue))) {
 					if ($endTime -lt [System.DateTime]::Now) { break }
 					Start-Sleep -Milliseconds 250
 				}
