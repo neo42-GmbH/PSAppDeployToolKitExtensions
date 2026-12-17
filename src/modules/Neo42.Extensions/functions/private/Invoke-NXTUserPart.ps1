@@ -77,7 +77,25 @@
 		foreach ($user in $users) {
 			Write-ADTLogEntry -Message "Starting user part for [$($user.NTAccount)] in session [$($user.SessionId)] with state [$($user.ConnectState)]."
 			try {
-				$processes[$user] = Start-ADTProcess -FilePath $binary -ArgumentList $invokeArgs -RunAsActiveUser $user.ToRunAsActiveUser() -WindowStyle Hidden -NoWait -PassThru -ErrorAction Stop
+				[System.Collections.Hashtable]$startParams = @{
+					FilePath     = $binary
+					ArgumentList = $invokeArgs
+					WindowStyle  = [System.Diagnostics.ProcessWindowStyle]::Hidden
+					NoWait       = $true
+					PassThru     = $true
+					ErrorAction  = [System.Management.Automation.ActionPreference]::Stop
+				}
+				if ($user.SID -ne [PSADT.AccountManagement.AccountUtilities]::CallerSid) {
+					$startParams['RunAsActiveUser'] = $user.ToRunAsActiveUser()
+				}
+				# The deployment runs as this user instead of SYSTEM. Prefer an unelevated user part, which requires an unelevated shell to get the token from.
+				elseif ([PSADTNXT.ProcessManagement.NxtProcessSecurity]::HasUnelevatedShell()) {
+					$startParams['UseUnelevatedToken'] = $true
+				}
+				else {
+					Write-ADTLogEntry -Severity Warning -Message "No unelevated shell is available for [$($user.NTAccount)]. Starting user part with the rights of the current process."
+				}
+				$processes[$user] = Start-ADTProcess @startParams
 			}
 			catch {
 				# Do not register the user's active setup key, so active setup runs the user part on the next logon.

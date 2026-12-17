@@ -4,7 +4,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
+using PSADTNXT.Extensions;
 using PSADTNXT.Interop;
 
 namespace PSADTNXT.ProcessManagement
@@ -50,6 +52,37 @@ namespace PSADTNXT.ProcessManagement
 		public static string[] GetPrivileges()
 		{
 			return GetPrivileges(Process.GetCurrentProcess());
+		}
+
+		/// <summary>
+		/// Checks if the shell (desktop) of the current session belongs to the calling user and is running without elevated privileges.
+		/// </summary>
+		/// <returns>True if an unelevated shell of the calling user is available, otherwise false. This includes sessions without a shell and shells that cannot be accessed.</returns>
+		/// <remarks>
+		/// PSADT takes the token for its UseUnelevatedToken option from this shell and throws if one of these conditions is not met.
+		/// </remarks>
+		public static bool HasUnelevatedShell()
+		{
+			var shellWindow = User32.GetShellWindow();
+			if (shellWindow == IntPtr.Zero || User32.GetWindowThreadProcessId(shellWindow, out var shellProcessId) == 0)
+			{
+				return false;
+			}
+
+			try
+			{
+				using var shellProcess = Process.GetProcessById((int)shellProcessId);
+#pragma warning disable CS0618 // GetOwner is obsolete with PSADT 4.2
+				using var shellOwner = shellProcess.GetOwner();
+#pragma warning restore CS0618
+				using var caller = WindowsIdentity.GetCurrent();
+				return caller.User is not null && caller.User == shellOwner.User && !shellProcess.IsElevated();
+			}
+			catch (Exception ex) when (ex is Win32Exception or ArgumentException or InvalidOperationException)
+			{
+				// Access denied or the shell has already exited
+				return false;
+			}
 		}
 
 		/// <summary>
