@@ -174,9 +174,18 @@
 					process {
 						$runningProcesses.Add($_)
 						if ($definition.ReopenMode -ne [PSADTNXT.ProcessManagement.ReopenMode]::None) {
+							[System.UInt32]$sessionId = $_.Process.SessionId
+							[System.Security.Principal.SecurityIdentifier]$userSid = [PSADTNXT.Extensions.NxtProcessExtensions]::GetOwner($_.Process).User
+
+							# PSADT does not verify the user and would reopen the process as the user logged on to the session, even if it was started as a different user.
+							if ($userSid -ne [PSADT.AccountManagement.AccountUtilities]::CallerSid -and -not ($adtEnvironment.LoggedOnUserSessions | Where-Object { $_.SessionId -eq $sessionId -and $_.SID -eq $userSid })) {
+								Write-ADTLogEntry -Severity Warning -Message "Process [$($_.FileName)] will not be reopened, as its user [$($_.Username)] is not logged on to session [$sessionId]."
+								return
+							}
+
 							$appsToReopen.Add(
 								[PSADTNXT.ProcessManagement.NxtClosedProcess]::new(
-									$_.Username,
+									[PSADT.Module.RunAsActiveUser]::new($_.Username, $userSid, $sessionId, $null),
 									$_.FileName,
 									$(if ($definition.ReopenMode -eq [PSADTNXT.ProcessManagement.ReopenMode]::Commandline) { $_.Arguments } else { [System.String]::Empty }),
 									$(if ($_.Process.StartInfo -and -not [System.String]::IsNullOrWhiteSpace($_.Process.StartInfo.WorkingDirectory)) { $_.Process.StartInfo.WorkingDirectory } else { $null }),
